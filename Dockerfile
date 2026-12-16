@@ -2,27 +2,32 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=7860
+    PORT=7860 \
+    DENO_INSTALL=/usr/local
 
-# Cài FFmpeg (chuyển mã MP3/ghép MP4) và Node.js (JS runtime cho yt-dlp giải mã YouTube)
+# Cài FFmpeg (chuyển mã MP3/ghép MP4), curl & unzip (để cài Deno)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
-    nodejs \
+    curl \
+    unzip \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+# Cài Deno (JS runtime chính thức yt-dlp 2026 dùng để giải YouTube JS challenge)
+RUN curl -fsSL https://deno.land/install.sh | sh && deno --version
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -U -r requirements.txt
 
 COPY app ./app
 COPY static ./static
 
-# Đảm bảo quyền ghi cho môi trường non-root (UID 1000 trên Hugging Face Spaces)
+# Đảm bảo quyền ghi cho môi trường non-root
 RUN mkdir -p /app/tmp_downloads /app/cookies && \
     chmod -R 777 /app/tmp_downloads /app/cookies
 
-EXPOSE 7860 8000
+EXPOSE 7860 8000 10000
 
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

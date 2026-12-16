@@ -216,7 +216,12 @@ def friendly_error_message(exc: Exception) -> str:
         )
     if "private video" in lower:
         return "Video này đang ở chế độ riêng tư (Private)."
-    if "video unavailable" in lower or "not available" in lower:
+    if "no video formats found" in lower or "requested format is not available" in lower:
+        return (
+            "Không lấy được định dạng tải từ YouTube (thiếu JS runtime hoặc cookies đã hết hạn). "
+            "Hãy thử cập nhật cookies.txt mới hoặc redeploy server."
+        )
+    if "video unavailable" in lower or "this video is not available" in lower:
         return "Video không tồn tại hoặc đã bị giới hạn khu vực."
     if "live event" in lower or "is_live" in lower:
         return "Không hỗ trợ tải luồng đang phát trực tiếp (Livestream)."
