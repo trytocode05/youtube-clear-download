@@ -364,6 +364,7 @@ def _base_ydl_opts() -> dict[str, Any]:
         "nocheckcertificate": False,
         "socket_timeout": 30,
         "retries": 3,
+        "http_chunk_size": 9 * 1024 * 1024,
         "cachedir": str(cache_dir),
     }
     ffmpeg_loc = detect_ffmpeg_location()
@@ -651,30 +652,63 @@ class JobManager:
         dest_path: Path,
         max_pct: float,
     ) -> None:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        headers.update(stream_info.get("headers") or {})
-        req = urllib.request.Request(stream_info["url"], headers=headers)
+        """Download via 9MB HTTP Range chunks to bypass Google CDN ~30KB/s non-range throttling."""
+        base_headers = {"User-Agent": "Mozilla/5.0"}
+        base_headers.update(stream_info.get("headers") or {})
+        chunk_window = 9 * 1024 * 1024  # 9 MB per Range request (stays under YouTube 10MB throttle cap)
         started = time.time()
         downloaded = 0
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            total = int(resp.headers.get("Content-Length") or 0)
-            with dest_path.open("wb") as out:
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
+        total = 0
+
+        with dest_path.open("wb") as out:
+            while True:
+                req_headers = dict(base_headers)
+                end_byte = downloaded + chunk_window - 1
+                if total > 0:
+                    end_byte = min(end_byte, total - 1)
+                req_headers["Range"] = f"bytes={downloaded}-{end_byte}"
+
+                req = urllib.request.Request(stream_info["url"], headers=req_headers)
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    status_code = getattr(resp, "status", 200)
+                    content_range = resp.headers.get("Content-Range") or ""
+                    if "/" in content_range:
+                        try:
+                            total = int(content_range.rsplit("/", 1)[1])
+                        except ValueError:
+                            pass
+                    elif total == 0:
+                        try:
+                            total = int(resp.headers.get("Content-Length") or 0)
+                        except ValueError:
+                            total = 0
+
+                    got_this_chunk = 0
+                    while True:
+                        buf = resp.read(131072)
+                        if not buf:
+                            break
+                        out.write(buf)
+                        got_this_chunk += len(buf)
+                        downloaded += len(buf)
+                        elapsed = max(0.05, time.time() - started)
+                        bps = downloaded / elapsed
+                        if total > 0:
+                            job.progress = min(max_pct, (downloaded / total) * max_pct)
+                        job.speed = (
+                            f"{bps / (1024 * 1024):.1f} MB/s"
+                            if bps >= 1024 * 1024
+                            else f"{bps / 1024:.0f} KB/s"
+                        )
+                        job.updated_at = time.time()
+
+                    # Stop if server returned full body (200), empty chunk, or we reached total
+                    if status_code == 200 or got_this_chunk == 0:
                         break
-                    out.write(chunk)
-                    downloaded += len(chunk)
-                    elapsed = max(0.1, time.time() - started)
-                    bps = downloaded / elapsed
-                    if total > 0:
-                        job.progress = min(max_pct, (downloaded / total) * max_pct)
-                    job.speed = (
-                        f"{bps / (1024 * 1024):.1f} MB/s"
-                        if bps >= 1024 * 1024
-                        else f"{bps / 1024:.0f} KB/s"
-                    )
-                    job.updated_at = time.time()
+                    if total > 0 and downloaded >= total:
+                        break
+                    if got_this_chunk < chunk_window:
+                        break
 
     def _try_fast_audio_path(self, job: DownloadJob, job_dir: Path) -> bool:
         """Fast path using cached direct stream URL from /api/info (skips 2nd yt-dlp + Deno run)."""
