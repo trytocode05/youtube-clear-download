@@ -1,6 +1,8 @@
 const state = {
   currentVideo: null,
   activeEventSource: null,
+  pollTimer: null,
+  creepTimer: null,
   isDownloading: false,
   history: [],
   accessKeyRequired: false,
@@ -31,6 +33,7 @@ const els = {
   videoDuration: document.getElementById("videoDuration"),
   videoTitle: document.getElementById("videoTitle"),
   videoChannel: document.getElementById("videoChannel"),
+  videoMetaSep: document.getElementById("videoMetaSep"),
   videoViews: document.getElementById("videoViews"),
   audioPanel: document.getElementById("audioPanel"),
   videoPanel: document.getElementById("videoPanel"),
@@ -70,10 +73,32 @@ function withKeyQuery(url) {
   return `${url}${sep}key=${encodeURIComponent(key)}`;
 }
 
-function isYoutubeUrl(text) {
+async function safeParseJson(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error("Server đang thức dậy sau khi ngủ (gói Free), vui lòng thử lại sau 15–30 giây.");
+    }
+    throw new Error(`Server phản hồi không hợp lệ (HTTP ${res.status}). Vui lòng thử lại.`);
+  }
+}
+
+function extractYoutubeUrl(text) {
   const val = (text || "").trim();
-  if (!val || /\s/.test(val)) return false;
-  return /^(https?:\/\/)?(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(val);
+  if (!val) return null;
+  const match = val.match(
+    /(https?:\/\/)?(www\.|m\.|music\.)?(youtube\.com\/[^\s]+|youtu\.be\/[^\s]+)/i
+  );
+  if (!match) return null;
+  let url = match[0].replace(/[),.!?;]+$/, "");
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  return url;
+}
+
+function isYoutubeUrl(text) {
+  return Boolean(extractYoutubeUrl(text));
 }
 
 function escapeHtml(str) {
@@ -128,10 +153,10 @@ function hideSuggestions() {
   state.activeSuggestIndex = -1;
 }
 
-async function checkHealth() {
+async function checkHealth(retryCount = 0) {
   try {
     const res = await fetch("/api/health");
-    const data = await res.json();
+    const data = await safeParseJson(res);
     const pills = [];
     pills.push(`<span class="pill ok">yt-dlp ${data.yt_dlp_version}</span>`);
     pills.push(
@@ -149,7 +174,10 @@ async function checkHealth() {
       els.accessKeyInput.value = localStorage.getItem("cleantube_key") || "";
     }
   } catch {
-    els.serverPills.innerHTML = `<span class="pill warn">Mất kết nối</span>`;
+    els.serverPills.innerHTML = `<span class="pill warn">Đang đánh thức server...</span>`;
+    if (retryCount < 3) {
+      setTimeout(() => checkHealth(retryCount + 1), 4000);
+    }
   }
 }
 
@@ -157,7 +185,6 @@ els.accessKeyInput.addEventListener("input", () => {
   localStorage.setItem("cleantube_key", els.accessKeyInput.value.trim());
 });
 
-// Live typing handler: suggestions (160ms) + live video results (550ms)
 els.urlInput.addEventListener("input", () => {
   const val = els.urlInput.value.trim();
   els.clearInputBtn.classList.toggle("hidden", !val);
@@ -173,12 +200,12 @@ els.urlInput.addEventListener("input", () => {
     return;
   }
 
-  if (isYoutubeUrl(val)) {
+  const ytUrl = extractYoutubeUrl(val);
+  if (ytUrl) {
     hideSuggestions();
     els.analyzeBtn.querySelector(".btn-label").textContent = "Phân tích";
-    // Auto-analyze immediately when user pastes a YouTube link on mobile/desktop
     state.searchTimer = setTimeout(() => {
-      analyzeUrl(val, { scrollToResult: true });
+      analyzeUrl(ytUrl, { scrollToResult: true });
     }, 150);
     return;
   }
@@ -190,18 +217,15 @@ els.urlInput.addEventListener("input", () => {
     return;
   }
 
-  // 1. Fast keyword autocomplete while typing
   state.suggestTimer = setTimeout(() => {
     fetchSuggestions(val);
   }, 160);
 
-  // 2. Real-time YouTube video search (ultra-fast via Innertube API)
   state.searchTimer = setTimeout(() => {
     performSearch(val, { isLive: true });
   }, 400);
 });
 
-// Keyboard navigation for suggestions
 els.urlInput.addEventListener("keydown", (e) => {
   if (els.suggestList.classList.contains("hidden") || state.suggestions.length === 0) return;
   if (e.key === "ArrowDown") {
@@ -251,15 +275,17 @@ els.pasteBtn.addEventListener("click", async () => {
     if (text) {
       els.urlInput.value = text;
       els.clearInputBtn.classList.remove("hidden");
-      if (isYoutubeUrl(text)) {
+      const ytUrl = extractYoutubeUrl(text);
+      if (ytUrl) {
         hideSuggestions();
-        analyzeUrl(text);
+        analyzeUrl(ytUrl, { scrollToResult: true });
       } else {
         performSearch(text, { isLive: false });
       }
     }
   } catch {
     els.urlInput.focus();
+    showLiveHint("Trình duyệt chặn đọc clipboard tự động — bạn chạm giữ vào ô nhập rồi chọn Dán nhé.");
   }
 });
 
@@ -273,7 +299,7 @@ async function fetchSuggestions(query) {
       { headers: apiHeaders(false), signal: state.suggestController.signal }
     );
     if (!res.ok) return;
-    const data = await res.json();
+    const data = await safeParseJson(res);
     if (els.urlInput.value.trim() !== query) return;
 
     const list = data.suggestions || [];
@@ -336,7 +362,7 @@ async function performSearch(query, { isLive = false } = {}) {
       `/api/search?q=${encodeURIComponent(q)}&limit=6`,
       { headers: apiHeaders(false), signal: state.searchController.signal }
     );
-    const data = await res.json();
+    const data = await safeParseJson(res);
     if (!res.ok) {
       throw new Error(data.detail || "Không thể tìm kiếm lúc này.");
     }
@@ -413,6 +439,10 @@ function renderSearchResults(results, query) {
       }
     });
   });
+
+  if (state.isDownloading) {
+    setDownloadButtonsDisabled(true);
+  }
 }
 
 document.querySelectorAll(".tab").forEach((btn) => {
@@ -438,7 +468,12 @@ function renderVideoResult(data) {
   els.videoDuration.classList.toggle("hidden", !data.duration_string);
   els.videoTitle.textContent = data.title || "YouTube Video";
   els.videoChannel.textContent = data.uploader || "YouTube";
-  els.videoViews.textContent = formatViews(data.view_count);
+
+  const viewsText = formatViews(data.view_count);
+  els.videoViews.textContent = viewsText;
+  if (els.videoMetaSep) {
+    els.videoMetaSep.classList.toggle("hidden", !viewsText);
+  }
 
   els.audioPanel.innerHTML = data.audio_options
     .map(
@@ -483,6 +518,10 @@ function renderVideoResult(data) {
     });
   });
 
+  if (state.isDownloading) {
+    setDownloadButtonsDisabled(true);
+  }
+
   els.resultSection.classList.remove("hidden");
 }
 
@@ -504,7 +543,7 @@ async function analyzeUrl(url, { scrollToResult = false } = {}) {
       headers: apiHeaders(true),
       body: JSON.stringify({ url }),
     });
-    const data = await res.json();
+    const data = await safeParseJson(res);
     if (!res.ok) {
       throw new Error(data.detail || "Không thể phân tích đường dẫn này.");
     }
@@ -527,27 +566,133 @@ els.searchForm.addEventListener("submit", (e) => {
   clearTimeout(state.suggestTimer);
   clearTimeout(state.searchTimer);
 
-  if (isYoutubeUrl(val)) {
-    analyzeUrl(val, { scrollToResult: true });
+  const ytUrl = extractYoutubeUrl(val);
+  if (ytUrl) {
+    analyzeUrl(ytUrl, { scrollToResult: true });
   } else {
     performSearch(val, { isLive: false });
   }
 });
 
-async function startDownload(payload) {
+function stopJobWatchers() {
   if (state.activeEventSource) {
     state.activeEventSource.close();
     state.activeEventSource = null;
   }
+  if (state.pollTimer) {
+    clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
+  if (state.creepTimer) {
+    clearInterval(state.creepTimer);
+    state.creepTimer = null;
+  }
+}
+
+function handleJobUpdate(job) {
+  const realPct = Number(job.progress || 0);
+  const currentWidth = parseFloat(els.progressFill.style.width) || 4;
+  const displayPct = Math.max(4, realPct > 0 ? realPct : currentWidth);
+
+  els.progressFill.style.width = `${displayPct}%`;
+  els.progressMessage.textContent = job.message || "Đang xử lý...";
+
+  const metaParts = [`${Math.round(displayPct)}%`];
+  if (job.speed) metaParts.push(job.speed);
+  if (job.eta) metaParts.push(`ETA ${job.eta}`);
+  els.progressMeta.textContent = metaParts.join(" • ");
+
+  if (realPct >= 20 && state.creepTimer) {
+    clearInterval(state.creepTimer);
+    state.creepTimer = null;
+  }
+
+  if (job.status === "ready") {
+    stopJobWatchers();
+    setDownloadButtonsDisabled(false);
+
+    const fileUrl = withKeyQuery(job.download_url);
+    els.progressFill.style.width = "100%";
+    els.progressMeta.textContent = "100%";
+    els.readyFilename.textContent = job.download_filename;
+    els.readySize.textContent = formatBytes(job.file_size).replace("~", "");
+    els.directDownloadBtn.href = fileUrl;
+    els.directDownloadBtn.setAttribute("download", job.download_filename);
+    els.downloadReadyBox.classList.remove("hidden");
+
+    addHistoryItem({
+      filename: job.download_filename,
+      size: formatBytes(job.file_size).replace("~", ""),
+      url: fileUrl,
+    });
+
+    const a = document.createElement("a");
+    a.href = fileUrl;
+    a.download = job.download_filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } else if (job.status === "error") {
+    stopJobWatchers();
+    setDownloadButtonsDisabled(false);
+    showError(job.error || "Tải thất bại.");
+  }
+}
+
+function startPollingFallback(jobId) {
+  if (state.pollTimer) return;
+  let consecutiveErrors = 0;
+  state.pollTimer = setInterval(async () => {
+    try {
+      const res = await fetch(withKeyQuery(`/api/jobs/${jobId}`), {
+        headers: apiHeaders(false),
+      });
+      if (!res.ok) {
+        if (res.status === 404) {
+          stopJobWatchers();
+          setDownloadButtonsDisabled(false);
+          showError("Server vừa khởi động lại, vui lòng bấm tải lại.");
+        }
+        return;
+      }
+      consecutiveErrors = 0;
+      const job = await safeParseJson(res);
+      handleJobUpdate(job);
+    } catch {
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= 10) {
+        stopJobWatchers();
+        setDownloadButtonsDisabled(false);
+        showError("Mất kết nối tới server, vui lòng thử lại.");
+      }
+    }
+  }, 1500);
+}
+
+async function startDownload(payload) {
+  stopJobWatchers();
 
   showError("");
   setDownloadButtonsDisabled(true);
   els.progressBox.classList.remove("hidden");
   els.downloadReadyBox.classList.add("hidden");
-  els.progressFill.style.width = "4%";
-  els.progressMessage.textContent = "Đang gửi yêu cầu tải tới server...";
-  els.progressMeta.textContent = "0%";
+  els.progressFill.style.width = "5%";
+  els.progressMessage.textContent = "Đang chuẩn bị tải từ YouTube...";
+  els.progressMeta.textContent = "5%";
   els.progressBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  // Gentle visual creep while yt-dlp decodes YouTube JS so UI never looks frozen
+  let creep = 5;
+  state.creepTimer = setInterval(() => {
+    if (creep < 32) {
+      creep += 1.5;
+      const cur = parseFloat(els.progressFill.style.width) || 5;
+      if (cur < creep) {
+        els.progressFill.style.width = `${creep}%`;
+        els.progressMeta.textContent = `${Math.round(creep)}%`;
+      }
+    }
+  }, 900);
 
   try {
     const res = await fetch("/api/download", {
@@ -555,12 +700,13 @@ async function startDownload(payload) {
       headers: apiHeaders(true),
       body: JSON.stringify(payload),
     });
-    const job = await res.json();
+    const job = await safeParseJson(res);
     if (!res.ok) {
       throw new Error(job.detail || "Không thể tạo tác vụ tải.");
     }
     subscribeJobEvents(job.job_id);
   } catch (err) {
+    stopJobWatchers();
     setDownloadButtonsDisabled(false);
     showError(err.message || "Lỗi khi bắt đầu tải.");
     els.progressBox.classList.add("hidden");
@@ -572,51 +718,23 @@ function subscribeJobEvents(jobId) {
   state.activeEventSource = es;
 
   es.onmessage = (event) => {
-    const job = JSON.parse(event.data);
-    els.progressFill.style.width = `${Math.max(4, job.progress || 0)}%`;
-    els.progressMessage.textContent = job.message || "Đang xử lý...";
-
-    const metaParts = [`${Math.round(job.progress || 0)}%`];
-    if (job.speed) metaParts.push(job.speed);
-    if (job.eta) metaParts.push(`ETA ${job.eta}`);
-    els.progressMeta.textContent = metaParts.join(" • ");
-
-    if (job.status === "ready") {
-      es.close();
-      state.activeEventSource = null;
-      setDownloadButtonsDisabled(false);
-
-      const fileUrl = withKeyQuery(job.download_url);
-      els.readyFilename.textContent = job.download_filename;
-      els.readySize.textContent = formatBytes(job.file_size).replace("~", "");
-      els.directDownloadBtn.href = fileUrl;
-      els.directDownloadBtn.setAttribute("download", job.download_filename);
-      els.downloadReadyBox.classList.remove("hidden");
-
-      addHistoryItem({
-        filename: job.download_filename,
-        size: formatBytes(job.file_size).replace("~", ""),
-        url: fileUrl,
-      });
-
-      const a = document.createElement("a");
-      a.href = fileUrl;
-      a.download = job.download_filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } else if (job.status === "error") {
-      es.close();
-      state.activeEventSource = null;
-      setDownloadButtonsDisabled(false);
-      showError(job.error || "Tải thất bại.");
+    try {
+      const job = JSON.parse(event.data);
+      handleJobUpdate(job);
+    } catch {
+      // Ignore malformed SSE chunk
     }
   };
 
   es.onerror = () => {
-    es.close();
-    state.activeEventSource = null;
-    setDownloadButtonsDisabled(false);
+    // On mobile 4G/iOS Safari, SSE drops easily when switching apps — seamlessly switch to polling
+    if (state.activeEventSource) {
+      state.activeEventSource.close();
+      state.activeEventSource = null;
+    }
+    if (state.isDownloading) {
+      startPollingFallback(jobId);
+    }
   };
 }
 
@@ -655,7 +773,7 @@ checkHealth();
 // CINEMATIC MOTION & VISUAL INTERACTIONS
 // =========================================================
 
-// 1. Seamless Crossfade Loop for Hero Background Video (Idea 2)
+// 1. Seamless Crossfade Loop for Hero Background Video (pause when tab hidden to save mobile battery/CPU)
 (function initHeroVideoCrossfade() {
   const video = document.getElementById("heroVideo");
   if (!video) return;
@@ -679,9 +797,18 @@ checkHealth();
   }
 
   function startHeroVideo() {
+    if (document.hidden) return;
     video.play().catch(() => {});
     animateOpacity(0, 0.85, 500);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      video.pause();
+    } else {
+      video.play().catch(() => {});
+    }
+  });
 
   if (video.readyState >= 2) {
     startHeroVideo();
@@ -704,8 +831,10 @@ checkHealth();
     setTimeout(() => {
       video.currentTime = 0;
       isFadingOut = false;
-      video.play().catch(() => {});
-      animateOpacity(0, 0.85, 500);
+      if (!document.hidden) {
+        video.play().catch(() => {});
+        animateOpacity(0, 0.85, 500);
+      }
     }, 100);
   });
 })();
@@ -735,7 +864,7 @@ checkHealth();
   targets.forEach((el) => observer.observe(el));
 })();
 
-// 3. Scroll-Linked Character Opacity Reveal (Idea 1)
+// 3. Scroll-Linked Character Opacity Reveal
 (function initScrollCharReveal() {
   const paragraph = document.getElementById("scrollRevealText");
   if (!paragraph) return;

@@ -76,7 +76,13 @@ class Settings:
         for path in candidates:
             try:
                 if path.is_file() and path.stat().st_size > 0:
-                    shutil.copyfile(path, runtime_cookie)
+                    need_copy = (
+                        not runtime_cookie.is_file()
+                        or runtime_cookie.stat().st_size == 0
+                        or path.stat().st_mtime > runtime_cookie.stat().st_mtime
+                    )
+                    if need_copy:
+                        shutil.copyfile(path, runtime_cookie)
                     return str(runtime_cookie)
             except OSError:
                 continue
