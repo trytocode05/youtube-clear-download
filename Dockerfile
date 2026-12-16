@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860 \
     DENO_INSTALL=/usr/local \
-    DENO_V8_FLAGS=--max-old-space-size=96 \
+    DENO_V8_FLAGS=--max-old-space-size=256 \
     MAX_CONCURRENT_JOBS=1
 
 # Cài FFmpeg (chuyển mã MP3/ghép MP4), curl & unzip (để cài Deno)

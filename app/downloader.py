@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import re
 import shutil
@@ -596,6 +597,8 @@ class JobManager:
             job.message = job.error
             job.updated_at = time.time()
             shutil.rmtree(job_dir, ignore_errors=True)
+        finally:
+            gc.collect()
 
     def cleanup_expired(self) -> int:
         cutoff = time.time() - (settings.FILE_TTL_MINUTES * 60)
