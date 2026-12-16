@@ -4,8 +4,8 @@
   "description": "Tìm kiếm và tải YouTube sang MP3, M4A, MP4 sạch 100%, không quảng cáo.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b0e14",
-  "theme_color": "#0b0e14",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/static/icon.svg",

@@ -338,6 +338,9 @@ async function performSearch(query, { isLive = false } = {}) {
       throw new Error(data.detail || "Không thể tìm kiếm lúc này.");
     }
     renderSearchResults(data.results || [], q);
+    if (!isLive) {
+      els.searchResultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   } catch (err) {
     if (err.name !== "AbortError") {
       showError(err.message || "Lỗi khi tìm kiếm YouTube.");
@@ -517,7 +520,7 @@ els.searchForm.addEventListener("submit", (e) => {
   clearTimeout(state.searchTimer);
 
   if (isYoutubeUrl(val)) {
-    analyzeUrl(val);
+    analyzeUrl(val, { scrollToResult: true });
   } else {
     performSearch(val, { isLive: false });
   }
@@ -639,3 +642,140 @@ els.clearHistoryBtn.addEventListener("click", () => {
 });
 
 checkHealth();
+
+// =========================================================
+// CINEMATIC MOTION & VISUAL INTERACTIONS
+// =========================================================
+
+// 1. Seamless Crossfade Loop for Hero Background Video (Idea 2)
+(function initHeroVideoCrossfade() {
+  const video = document.getElementById("heroVideo");
+  if (!video) return;
+
+  let fadeRaf = null;
+  let isFadingOut = false;
+
+  function animateOpacity(from, to, durationMs, onDone) {
+    if (fadeRaf) cancelAnimationFrame(fadeRaf);
+    const start = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - start) / durationMs);
+      video.style.opacity = String(from + (to - from) * t);
+      if (t < 1) {
+        fadeRaf = requestAnimationFrame(step);
+      } else if (onDone) {
+        onDone();
+      }
+    }
+    fadeRaf = requestAnimationFrame(step);
+  }
+
+  video.addEventListener(
+    "canplay",
+    () => {
+      video.play().catch(() => {});
+      animateOpacity(0, 0.85, 500);
+    },
+    { once: true }
+  );
+
+  video.addEventListener("timeupdate", () => {
+    if (!video.duration || isFadingOut) return;
+    const remaining = video.duration - video.currentTime;
+    if (remaining <= 0.55) {
+      isFadingOut = true;
+      const currentOp = parseFloat(video.style.opacity || "0.85");
+      animateOpacity(currentOp, 0, 500);
+    }
+  });
+
+  video.addEventListener("ended", () => {
+    video.style.opacity = "0";
+    setTimeout(() => {
+      video.currentTime = 0;
+      isFadingOut = false;
+      video.play().catch(() => {});
+      animateOpacity(0, 0.85, 500);
+    }, 100);
+  });
+})();
+
+// 2. IntersectionObserver for Staggered Pull-Up / Scale Entrances
+(function initScrollObservers() {
+  const targets = document.querySelectorAll(".observe-reveal");
+  if (!targets.length) return;
+
+  if (!("IntersectionObserver" in window)) {
+    targets.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -60px 0px" }
+  );
+
+  targets.forEach((el) => observer.observe(el));
+})();
+
+// 3. Scroll-Linked Character Opacity Reveal (Idea 1)
+(function initScrollCharReveal() {
+  const paragraph = document.getElementById("scrollRevealText");
+  if (!paragraph) return;
+
+  const rawText = (paragraph.textContent || "").trim().replace(/\s+/g, " ");
+  if (!rawText) return;
+
+  const chars = Array.from(rawText);
+  paragraph.innerHTML = chars
+    .map((ch) => (ch === " " ? " " : `<span class="scroll-char">${escapeHtml(ch)}</span>`))
+    .join("");
+
+  const spans = Array.from(paragraph.querySelectorAll(".scroll-char"));
+  const total = spans.length;
+  if (!total) return;
+
+  let ticking = false;
+  function updateChars() {
+    ticking = false;
+    const rect = paragraph.getBoundingClientRect();
+    const vh = window.innerHeight || 800;
+    const startY = vh * 0.85;
+    const endY = vh * 0.25;
+    const progress = Math.max(0, Math.min(1, (startY - rect.top) / (startY - endY + rect.height * 0.45)));
+
+    for (let i = 0; i < total; i++) {
+      const charPos = i / total;
+      const local = Math.max(0, Math.min(1, (progress - (charPos - 0.1)) / 0.15));
+      spans[i].style.opacity = String(0.22 + local * 0.78);
+    }
+  }
+
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(updateChars);
+    }
+  }
+
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
+  updateChars();
+})();
+
+// 4. Quick-focus search triggers on feature cards & footer
+document.querySelectorAll(".js-focus-search").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => {
+      els.urlInput.focus();
+    }, 350);
+  });
+});
