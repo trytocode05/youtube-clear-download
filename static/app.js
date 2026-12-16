@@ -670,14 +670,16 @@ checkHealth();
     fadeRaf = requestAnimationFrame(step);
   }
 
-  video.addEventListener(
-    "canplay",
-    () => {
-      video.play().catch(() => {});
-      animateOpacity(0, 0.85, 500);
-    },
-    { once: true }
-  );
+  function startHeroVideo() {
+    video.play().catch(() => {});
+    animateOpacity(0, 0.85, 500);
+  }
+
+  if (video.readyState >= 2) {
+    startHeroVideo();
+  } else {
+    video.addEventListener("canplay", startHeroVideo, { once: true });
+  }
 
   video.addEventListener("timeupdate", () => {
     if (!video.duration || isFadingOut) return;
