@@ -355,6 +355,8 @@ def friendly_error_message(exc: Exception) -> str:
 
 
 def _base_ydl_opts() -> dict[str, Any]:
+    cache_dir = settings.DOWNLOAD_DIR / "_ytdlp_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
     opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
@@ -362,6 +364,7 @@ def _base_ydl_opts() -> dict[str, Any]:
         "nocheckcertificate": False,
         "socket_timeout": 30,
         "retries": 3,
+        "cachedir": str(cache_dir),
     }
     ffmpeg_loc = detect_ffmpeg_location()
     if ffmpeg_loc:
@@ -421,7 +424,8 @@ def extract_video_info(url: str) -> dict[str, Any]:
         if vcodec == "none" and acodec != "none":
             if fsize > best_audio_size:
                 best_audio_size = int(fsize)
-            if fmt.get("url"):
+            proto = (fmt.get("protocol") or "").lower()
+            if fmt.get("url") and proto in ("https", "http"):
                 abr = fmt.get("abr") or fmt.get("tbr") or 0
                 if not best_audio_fmt or abr > (best_audio_fmt.get("abr") or best_audio_fmt.get("tbr") or 0):
                     best_audio_fmt = fmt
@@ -721,7 +725,7 @@ class JobManager:
                 final_file = job_dir / f"media{final_ext}"
                 cmd = [ffmpeg_exe, "-y", "-i", str(raw_path), "-vn", "-threads", "1"]
                 if job.mode == "mp3":
-                    cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k", "-compression_level", "7"]
+                    cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k", "-compression_level", "9"]
                 else:
                     cmd += ["-c:a", "aac", "-b:a", "192k"]
                 if title:
@@ -809,7 +813,7 @@ class JobManager:
         opts["progress_hooks"] = [progress_hook]
         opts["postprocessor_hooks"] = [postprocessor_hook]
         opts["postprocessor_args"] = (
-            {"ffmpeg": ["-threads", "1", "-compression_level", "7"]}
+            {"ffmpeg": ["-threads", "1", "-compression_level", "9"]}
             if job.mode == "mp3"
             else {"ffmpeg": ["-threads", "1"]}
         )
@@ -822,19 +826,11 @@ class JobManager:
                     "preferredcodec": "mp3",
                     "preferredquality": job.bitrate,
                 },
-                {"key": "FFmpegMetadata"},
             ]
             expected_ext = ".mp3"
         elif job.mode == "m4a":
             opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
-            opts["postprocessors"] = [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": "m4a",
-                    "preferredquality": "0",
-                },
-                {"key": "FFmpegMetadata"},
-            ]
+            opts["postprocessors"] = []
             expected_ext = ".m4a"
         else:
             h = job.height
@@ -902,10 +898,10 @@ class JobManager:
                 self.jobs.pop(job_id, None)
                 removed += 1
 
-        # Also sweep orphan folders left from previous restarts
+        # Also sweep orphan folders left from previous restarts (keep _ytdlp_cache)
         if settings.DOWNLOAD_DIR.exists():
             for child in settings.DOWNLOAD_DIR.iterdir():
-                if child.is_dir() and child.name not in self.jobs:
+                if child.is_dir() and child.name not in self.jobs and not child.name.startswith("_"):
                     try:
                         if child.stat().st_mtime < cutoff:
                             shutil.rmtree(child, ignore_errors=True)
