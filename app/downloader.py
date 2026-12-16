@@ -371,6 +371,10 @@ def _base_ydl_opts() -> dict[str, Any]:
     if ffmpeg_loc:
         opts["ffmpeg_location"] = ffmpeg_loc
 
+    # Prefer ultra-lightweight QuickJS on low-CPU containers (e.g. Render 0.1 vCPU), fallback to Deno
+    if shutil.which("qjs"):
+        opts["js_runtimes"] = {"quickjs": {}, "deno": {}}
+
     cookies_path = settings.active_cookies_path
     if cookies_path:
         opts["cookiefile"] = cookies_path
