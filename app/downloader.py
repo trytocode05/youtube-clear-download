@@ -520,6 +520,7 @@ class JobManager:
         opts["outtmpl"] = str(job_dir / "media.%(ext)s")
         opts["progress_hooks"] = [progress_hook]
         opts["postprocessor_hooks"] = [postprocessor_hook]
+        opts["postprocessor_args"] = {"ffmpeg": ["-threads", "1"]}
 
         if job.mode == "mp3":
             opts["format"] = "bestaudio/best"

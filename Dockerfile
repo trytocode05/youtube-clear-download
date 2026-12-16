@@ -3,7 +3,9 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860 \
-    DENO_INSTALL=/usr/local
+    DENO_INSTALL=/usr/local \
+    DENO_V8_FLAGS=--max-old-space-size=96 \
+    MAX_CONCURRENT_JOBS=1
 
 # Cài FFmpeg (chuyển mã MP3/ghép MP4), curl & unzip (để cài Deno)
 RUN apt-get update && apt-get install -y --no-install-recommends \
