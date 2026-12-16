@@ -176,7 +176,10 @@ els.urlInput.addEventListener("input", () => {
   if (isYoutubeUrl(val)) {
     hideSuggestions();
     els.analyzeBtn.querySelector(".btn-label").textContent = "Phân tích";
-    showLiveHint("Đã nhận diện link YouTube — bấm Phân tích hoặc Enter.");
+    // Auto-analyze immediately when user pastes a YouTube link on mobile/desktop
+    state.searchTimer = setTimeout(() => {
+      analyzeUrl(val, { scrollToResult: true });
+    }, 150);
     return;
   }
 
@@ -431,7 +434,8 @@ function setAnalyzeLoading(loading, label) {
 function renderVideoResult(data) {
   state.currentVideo = data;
   els.videoThumb.src = data.thumbnail || "";
-  els.videoDuration.textContent = data.duration_string || "00:00";
+  els.videoDuration.textContent = data.duration_string || "";
+  els.videoDuration.classList.toggle("hidden", !data.duration_string);
   els.videoTitle.textContent = data.title || "YouTube Video";
   els.videoChannel.textContent = data.uploader || "YouTube";
   els.videoViews.textContent = formatViews(data.view_count);

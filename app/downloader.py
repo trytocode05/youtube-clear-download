@@ -385,6 +385,75 @@ def _base_ydl_opts() -> dict[str, Any]:
     return opts
 
 
+def _fast_oembed_info(clean_url: str, vid: str) -> dict[str, Any] | None:
+    """Instant (~150ms, 0% CPU) video metadata via YouTube oEmbed API."""
+    canonical = f"https://www.youtube.com/watch?v={vid}"
+    oembed_url = (
+        "https://www.youtube.com/oembed"
+        f"?url={urllib.parse.quote(canonical, safe='')}&format=json"
+    )
+    req = urllib.request.Request(
+        oembed_url,
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    except Exception:
+        return None
+
+    title = data.get("title") or "YouTube Video"
+    uploader = data.get("author_name") or "YouTube"
+    thumb = data.get("thumbnail_url") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+
+    return {
+        "id": vid,
+        "title": title,
+        "uploader": uploader,
+        "duration": 0,
+        "duration_string": "",
+        "thumbnail": thumb,
+        "view_count": None,
+        "webpage_url": canonical,
+        "audio_options": [
+            {
+                "mode": "m4a",
+                "bitrate": "0",
+                "label": "M4A Audio gốc",
+                "badge": "Nhanh nhất • Giữ 100% chất lượng",
+                "estimated_size": None,
+            },
+            {
+                "mode": "mp3",
+                "bitrate": "192",
+                "label": "MP3 192 kbps",
+                "badge": "Cân bằng • Phổ biến",
+                "estimated_size": None,
+            },
+            {
+                "mode": "mp3",
+                "bitrate": "320",
+                "label": "MP3 320 kbps",
+                "badge": "Chất lượng cao",
+                "estimated_size": None,
+            },
+            {
+                "mode": "mp3",
+                "bitrate": "128",
+                "label": "MP3 128 kbps",
+                "badge": "Nhẹ nhất",
+                "estimated_size": None,
+            },
+        ],
+        "video_options": [
+            {"height": 1080, "label": "Full HD (1080p)", "ext": "mp4", "estimated_size": None},
+            {"height": 720, "label": "HD (720p)", "ext": "mp4", "estimated_size": None},
+            {"height": 480, "label": "SD (480p)", "ext": "mp4", "estimated_size": None},
+            {"height": 360, "label": "Tiết kiệm (360p)", "ext": "mp4", "estimated_size": None},
+        ],
+    }
+
+
 def extract_video_info(url: str) -> dict[str, Any]:
     clean_url = validate_youtube_url(url)
     vid_key = _extract_video_id(clean_url)
@@ -392,6 +461,12 @@ def extract_video_info(url: str) -> dict[str, Any]:
         cached_info = _cache_get(f"info:{vid_key}")
         if cached_info is not None:
             return cached_info
+
+        # Ultra-fast instant metadata (~150ms) so pasting links on mobile feels instant
+        fast_info = _fast_oembed_info(clean_url, vid_key)
+        if fast_info is not None:
+            _cache_set(f"info:{vid_key}", fast_info)
+            return fast_info
 
     opts = _base_ydl_opts()
     opts["skip_download"] = True
