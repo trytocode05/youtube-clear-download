@@ -1,4 +1,5 @@
 import os
+import shutil
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -47,18 +48,38 @@ class Settings:
 
     @property
     def active_cookies_path(self) -> str | None:
+        runtime_cookie = self.DOWNLOAD_DIR / "_runtime_cookies.txt"
+
         if self.COOKIES_CONTENT:
-            env_cookie_path = self.DOWNLOAD_DIR / "_env_cookies.txt"
-            if not env_cookie_path.exists():
-                env_cookie_path.write_text(self.COOKIES_CONTENT, encoding="utf-8")
-            return str(env_cookie_path)
-        if not self.COOKIES_FILE:
-            return None
-        path = Path(self.COOKIES_FILE)
-        if not path.is_absolute():
-            path = (BASE_DIR / path).resolve()
-        if path.is_file() and path.stat().st_size > 0:
-            return str(path)
+            content = self.COOKIES_CONTENT
+            if "\\n" in content and "\n" not in content:
+                content = content.replace("\\n", "\n")
+            runtime_cookie.write_text(content, encoding="utf-8")
+            return str(runtime_cookie)
+
+        candidates: list[Path] = []
+        if self.COOKIES_FILE:
+            p = Path(self.COOKIES_FILE)
+            candidates.append(p if p.is_absolute() else (BASE_DIR / p).resolve())
+
+        # Auto-detect Render Secret Files (/etc/secrets/cookies.txt or *cookie*)
+        render_secrets = Path("/etc/secrets")
+        if render_secrets.is_dir():
+            candidates.append(render_secrets / "cookies.txt")
+            for f in sorted(render_secrets.glob("*cookie*")):
+                if f.is_file():
+                    candidates.append(f)
+
+        # Also check local ./cookies/cookies.txt
+        candidates.append(BASE_DIR / "cookies" / "cookies.txt")
+
+        for path in candidates:
+            try:
+                if path.is_file() and path.stat().st_size > 0:
+                    shutil.copyfile(path, runtime_cookie)
+                    return str(runtime_cookie)
+            except OSError:
+                continue
         return None
 
 
