@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: cleantube
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: MAX_CONCURRENT_JOBS
+        value: "2"
+      - key: FILE_TTL_MINUTES
+        value: "20"
+      - key: MAX_DURATION_SECONDS
+        value: "5400"
+      - key: API_ACCESS_KEY
+        sync: false
+      - key: COOKIES_CONTENT
+        sync: false
+      - key: PROXY_URL
+        sync: false

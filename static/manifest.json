@@ -1,0 +1,17 @@
+{
+  "name": "CleanTube — Tải YouTube MP3 & MP4",
+  "short_name": "CleanTube",
+  "description": "Tìm kiếm và tải YouTube sang MP3, M4A, MP4 sạch 100%, không quảng cáo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

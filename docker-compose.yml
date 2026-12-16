@@ -1,0 +1,12 @@
+services:
+  cleantube:
+    build: .
+    container_name: cleantube
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./cookies:/app/cookies:ro
+      - ./tmp_downloads:/app/tmp_downloads

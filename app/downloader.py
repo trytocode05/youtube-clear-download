@@ -1,0 +1,632 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import shutil
+import time
+import urllib.parse
+import urllib.request
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import yt_dlp
+
+from app.config import settings
+
+ALLOWED_YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtu.be",
+    "www.youtu.be",
+}
+
+VALID_AUDIO_BITRATES = {"128", "192", "256", "320"}
+VALID_VIDEO_HEIGHTS = {360, 480, 720, 1080, 1440, 2160}
+
+# Simple in-memory TTL cache for suggest & search queries
+_QUERY_CACHE: dict[str, tuple[float, Any]] = {}
+_CACHE_TTL_SECONDS = 90
+
+
+def _cache_get(key: str) -> Any | None:
+    item = _QUERY_CACHE.get(key)
+    if not item:
+        return None
+    expires_at, value = item
+    if time.time() > expires_at:
+        _QUERY_CACHE.pop(key, None)
+        return None
+    return value
+
+
+def _cache_set(key: str, value: Any) -> None:
+    if len(_QUERY_CACHE) > 250:
+        now = time.time()
+        for k in list(_QUERY_CACHE.keys()):
+            if _QUERY_CACHE[k][0] <= now:
+                _QUERY_CACHE.pop(k, None)
+        if len(_QUERY_CACHE) > 250:
+            _QUERY_CACHE.clear()
+    _QUERY_CACHE[key] = (time.time() + _CACHE_TTL_SECONDS, value)
+
+
+def is_youtube_url(text: str) -> bool:
+    cleaned = (text or "").strip()
+    if not cleaned or " " in cleaned:
+        return False
+    candidate = cleaned if cleaned.startswith(("http://", "https://")) else "https://" + cleaned
+    try:
+        host = (urlparse(candidate).hostname or "").lower()
+        return host in ALLOWED_YOUTUBE_HOSTS
+    except Exception:
+        return False
+
+
+def fetch_search_suggestions(query: str, limit: int = 8) -> list[str]:
+    q = (query or "").strip()
+    if not q or len(q) > 120:
+        return []
+
+    cache_key = f"suggest:{q.lower()}:{limit}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    url = (
+        "https://suggestqueries.google.com/complete/search"
+        f"?client=firefox&ds=yt&hl=vi&q={urllib.parse.quote(q)}"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        suggestions = [str(s) for s in (payload[1] if len(payload) > 1 else [])][:limit]
+    except Exception:
+        suggestions = []
+
+    _cache_set(cache_key, suggestions)
+    return suggestions
+
+
+def search_youtube_videos(query: str, limit: int = 8) -> list[dict[str, Any]]:
+    q = (query or "").strip()
+    if not q:
+        return []
+    limit = max(1, min(limit, 15))
+
+    cache_key = f"search:{q.lower()}:{limit}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    opts = _base_ydl_opts()
+    opts["extract_flat"] = "in_playlist"
+    opts["skip_download"] = True
+
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            result = ydl.extract_info(f"ytsearch{limit}:{q}", download=False)
+    except Exception as exc:
+        raise RuntimeError(friendly_error_message(exc)) from exc
+
+    entries = (result or {}).get("entries") or []
+    items: list[dict[str, Any]] = []
+    for entry in entries:
+        if not entry:
+            continue
+        vid = entry.get("id")
+        if not vid:
+            continue
+        thumbs = entry.get("thumbnails") or []
+        thumb = entry.get("thumbnail") or (
+            thumbs[-1].get("url") if thumbs and isinstance(thumbs[-1], dict) else ""
+        )
+        if not thumb:
+            thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+
+        duration = entry.get("duration")
+        items.append(
+            {
+                "id": vid,
+                "title": entry.get("title") or "YouTube Video",
+                "uploader": entry.get("uploader") or entry.get("channel") or "YouTube",
+                "duration": duration,
+                "duration_string": format_duration(duration) if duration else "",
+                "view_count": entry.get("view_count"),
+                "thumbnail": thumb,
+                "webpage_url": f"https://www.youtube.com/watch?v={vid}",
+            }
+        )
+
+    _cache_set(cache_key, items)
+    return items
+
+
+def detect_ffmpeg_location() -> str | None:
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
+        return system_ffmpeg
+    try:
+        import imageio_ffmpeg  # type: ignore
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def validate_youtube_url(url: str) -> str:
+    cleaned = (url or "").strip()
+    if not cleaned:
+        raise ValueError("Vui lòng nhập đường dẫn YouTube.")
+
+    if not cleaned.startswith(("http://", "https://")):
+        cleaned = "https://" + cleaned
+
+    parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").lower()
+    if host not in ALLOWED_YOUTUBE_HOSTS:
+        raise ValueError(
+            "Chỉ hỗ trợ đường dẫn YouTube hợp lệ (youtube.com, youtu.be, music.youtube.com)."
+        )
+    return cleaned
+
+
+def sanitize_filename(name: str, fallback: str = "download") -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", name or "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    if not cleaned:
+        return fallback
+    return cleaned[:140]
+
+
+def format_duration(seconds: int | float | None) -> str:
+    if not seconds or seconds < 0:
+        return "00:00"
+    total = int(seconds)
+    hours, rem = divmod(total, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours > 0:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
+
+
+def friendly_error_message(exc: Exception) -> str:
+    raw = str(exc)
+    lower = raw.lower()
+    if "sign in to confirm" in lower or "not a bot" in lower:
+        return (
+            "YouTube yêu cầu xác minh bot từ IP máy chủ này. "
+            "Nếu đang chạy trên VPS, hãy cấu hình COOKIES_FILE (cookies.txt) "
+            "hoặc PROXY_URL trong file .env."
+        )
+    if "http error 403" in lower:
+        return (
+            "YouTube từ chối truy cập luồng tải (HTTP 403). "
+            "Hãy thử cập nhật yt-dlp hoặc cấu hình cookies/proxy cho server."
+        )
+    if "private video" in lower:
+        return "Video này đang ở chế độ riêng tư (Private)."
+    if "video unavailable" in lower or "not available" in lower:
+        return "Video không tồn tại hoặc đã bị giới hạn khu vực."
+    if "live event" in lower or "is_live" in lower:
+        return "Không hỗ trợ tải luồng đang phát trực tiếp (Livestream)."
+    return f"Không thể xử lý video: {raw[:260]}"
+
+
+def _base_ydl_opts() -> dict[str, Any]:
+    opts: dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "nocheckcertificate": False,
+        "socket_timeout": 30,
+        "retries": 3,
+    }
+    ffmpeg_loc = detect_ffmpeg_location()
+    if ffmpeg_loc:
+        opts["ffmpeg_location"] = ffmpeg_loc
+
+    cookies_path = settings.active_cookies_path
+    if cookies_path:
+        opts["cookiefile"] = cookies_path
+
+    if settings.PROXY_URL:
+        opts["proxy"] = settings.PROXY_URL
+
+    return opts
+
+
+def extract_video_info(url: str) -> dict[str, Any]:
+    clean_url = validate_youtube_url(url)
+    opts = _base_ydl_opts()
+    opts["skip_download"] = True
+
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(clean_url, download=False)
+    except Exception as exc:
+        raise RuntimeError(friendly_error_message(exc)) from exc
+
+    if not info:
+        raise RuntimeError("Không lấy được thông tin từ đường dẫn này.")
+
+    if info.get("is_live"):
+        raise RuntimeError("Không hỗ trợ tải video đang phát trực tiếp (Livestream).")
+
+    duration = info.get("duration") or 0
+    if settings.MAX_DURATION_SECONDS > 0 and duration > settings.MAX_DURATION_SECONDS:
+        max_mins = settings.MAX_DURATION_SECONDS // 60
+        raise RuntimeError(
+            f"Video dài hơn giới hạn cho phép của server ({max_mins} phút)."
+        )
+
+    formats = info.get("formats") or []
+
+    # Collect available video heights and estimate file sizes
+    best_audio_size = 0
+    height_sizes: dict[int, int] = {}
+    for fmt in formats:
+        vcodec = fmt.get("vcodec") or "none"
+        acodec = fmt.get("acodec") or "none"
+        fsize = fmt.get("filesize") or fmt.get("filesize_approx") or 0
+        if vcodec == "none" and acodec != "none":
+            if fsize > best_audio_size:
+                best_audio_size = int(fsize)
+        elif vcodec != "none":
+            h = fmt.get("height")
+            if isinstance(h, int) and h >= 240:
+                if h not in height_sizes or fsize > height_sizes[h]:
+                    height_sizes[h] = int(fsize)
+
+    standard_heights = [2160, 1440, 1080, 720, 480, 360]
+    available_heights = sorted(height_sizes.keys(), reverse=True)
+    video_options: list[dict[str, Any]] = []
+    for target in standard_heights:
+        matching = [h for h in available_heights if h >= target]
+        if not matching:
+            continue
+        exact_or_closest = target if target in height_sizes else min(matching)
+        est_bytes = height_sizes.get(exact_or_closest, 0) + best_audio_size
+        label_map = {
+            2160: "4K (2160p)",
+            1440: "2K (1440p)",
+            1080: "Full HD (1080p)",
+            720: "HD (720p)",
+            480: "SD (480p)",
+            360: "Tiết kiệm (360p)",
+        }
+        video_options.append(
+            {
+                "height": target,
+                "label": label_map.get(target, f"{target}p"),
+                "ext": "mp4",
+                "estimated_size": est_bytes if est_bytes > 0 else None,
+            }
+        )
+
+    if not video_options:
+        video_options.append(
+            {
+                "height": 720,
+                "label": "Tự động tốt nhất (MP4)",
+                "ext": "mp4",
+                "estimated_size": None,
+            }
+        )
+
+    audio_options = [
+        {
+            "mode": "mp3",
+            "bitrate": "320",
+            "label": "MP3 320 kbps",
+            "badge": "Phổ biến nhất",
+            "estimated_size": int(duration * 320 * 1000 / 8) if duration else None,
+        },
+        {
+            "mode": "mp3",
+            "bitrate": "192",
+            "label": "MP3 192 kbps",
+            "badge": "Cân bằng",
+            "estimated_size": int(duration * 192 * 1000 / 8) if duration else None,
+        },
+        {
+            "mode": "mp3",
+            "bitrate": "128",
+            "label": "MP3 128 kbps",
+            "badge": "Nhẹ nhất",
+            "estimated_size": int(duration * 128 * 1000 / 8) if duration else None,
+        },
+        {
+            "mode": "m4a",
+            "bitrate": "0",
+            "label": "M4A Audio gốc",
+            "badge": "Không nén lại • Nhanh nhất",
+            "estimated_size": best_audio_size if best_audio_size > 0 else None,
+        },
+    ]
+
+    return {
+        "id": info.get("id", ""),
+        "title": info.get("title", "YouTube Video"),
+        "uploader": info.get("uploader") or info.get("channel") or "YouTube",
+        "duration": duration,
+        "duration_string": format_duration(duration),
+        "thumbnail": info.get("thumbnail") or "",
+        "view_count": info.get("view_count"),
+        "webpage_url": info.get("webpage_url") or clean_url,
+        "audio_options": audio_options,
+        "video_options": video_options,
+    }
+
+
+@dataclass
+class DownloadJob:
+    job_id: str
+    url: str
+    mode: str  # "mp3" | "m4a" | "mp4"
+    bitrate: str = "192"
+    height: int = 720
+    status: str = "queued"  # queued | downloading | converting | ready | error
+    progress: float = 0.0
+    speed: str = ""
+    eta: str = ""
+    message: str = "Đang chờ xử lý..."
+    title: str = ""
+    download_filename: str = ""
+    file_path: str | None = None
+    file_size: int = 0
+    error: str | None = None
+    created_at: float = field(default_factory=time.time)
+    updated_at: float = field(default_factory=time.time)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "job_id": self.job_id,
+            "mode": self.mode,
+            "bitrate": self.bitrate,
+            "height": self.height,
+            "status": self.status,
+            "progress": round(self.progress, 1),
+            "speed": self.speed,
+            "eta": self.eta,
+            "message": self.message,
+            "title": self.title,
+            "download_filename": self.download_filename,
+            "file_size": self.file_size,
+            "error": self.error,
+            "download_url": (
+                f"/api/jobs/{self.job_id}/file" if self.status == "ready" else None
+            ),
+        }
+
+
+class JobManager:
+    def __init__(self) -> None:
+        self.jobs: dict[str, DownloadJob] = {}
+        self.executor = ThreadPoolExecutor(
+            max_workers=settings.MAX_CONCURRENT_JOBS,
+            thread_name_prefix="yt-worker",
+        )
+
+    def active_count(self) -> int:
+        return sum(
+            1
+            for j in self.jobs.values()
+            if j.status in ("queued", "downloading", "converting")
+        )
+
+    def create_job(
+        self,
+        url: str,
+        mode: str,
+        bitrate: str = "192",
+        height: int = 720,
+    ) -> DownloadJob:
+        clean_url = validate_youtube_url(url)
+        mode = mode.lower().strip()
+        if mode not in {"mp3", "m4a", "mp4"}:
+            raise ValueError("Định dạng không hợp lệ. Chỉ hỗ trợ mp3, m4a, mp4.")
+
+        if mode == "mp3" and bitrate not in VALID_AUDIO_BITRATES:
+            bitrate = "192"
+
+        if mode == "mp4" and height not in VALID_VIDEO_HEIGHTS:
+            height = 720
+
+        if not detect_ffmpeg_location():
+            raise RuntimeError(
+                "Server chưa có FFmpeg nên không thể chuyển đổi MP3/MP4."
+            )
+
+        job_id = uuid.uuid4().hex[:12]
+        job = DownloadJob(
+            job_id=job_id,
+            url=clean_url,
+            mode=mode,
+            bitrate=bitrate,
+            height=height,
+        )
+        self.jobs[job_id] = job
+        self.executor.submit(self._run_job, job)
+        return job
+
+    def get_job(self, job_id: str) -> DownloadJob | None:
+        return self.jobs.get(job_id)
+
+    def _run_job(self, job: DownloadJob) -> None:
+        job_dir = settings.DOWNLOAD_DIR / job.job_id
+        job_dir.mkdir(parents=True, exist_ok=True)
+
+        def _format_speed(bps: float | None) -> str:
+            if not bps or bps <= 0:
+                return ""
+            if bps >= 1024 * 1024:
+                return f"{bps / (1024 * 1024):.1f} MB/s"
+            return f"{bps / 1024:.0f} KB/s"
+
+        def progress_hook(d: dict[str, Any]) -> None:
+            status = d.get("status")
+            if status == "downloading":
+                job.status = "downloading"
+                total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+                downloaded = d.get("downloaded_bytes") or 0
+                if total > 0:
+                    # Reserve 85% for downloading, 15% for FFmpeg converting/merging
+                    pct = min(85.0, (downloaded / total) * 85.0)
+                    job.progress = max(job.progress, pct)
+                job.speed = _format_speed(d.get("speed"))
+                eta = d.get("eta")
+                job.eta = f"{int(eta)}s" if isinstance(eta, (int, float)) else ""
+                job.message = "Đang tải luồng dữ liệu từ YouTube..."
+                job.updated_at = time.time()
+            elif status == "finished":
+                job.status = "converting"
+                job.progress = max(job.progress, 88.0)
+                job.speed = ""
+                job.eta = ""
+                job.message = (
+                    "Đang chuyển mã sang MP3 bằng FFmpeg..."
+                    if job.mode == "mp3"
+                    else "Đang đóng gói file hoàn chỉnh..."
+                )
+                job.updated_at = time.time()
+
+        def postprocessor_hook(d: dict[str, Any]) -> None:
+            if d.get("status") == "started":
+                job.status = "converting"
+                job.progress = max(job.progress, 92.0)
+                job.message = "Đang xử lý âm thanh & gắn metadata..."
+                job.updated_at = time.time()
+            elif d.get("status") == "finished":
+                job.progress = max(job.progress, 98.0)
+                job.updated_at = time.time()
+
+        opts = _base_ydl_opts()
+        opts["outtmpl"] = str(job_dir / "media.%(ext)s")
+        opts["progress_hooks"] = [progress_hook]
+        opts["postprocessor_hooks"] = [postprocessor_hook]
+
+        if job.mode == "mp3":
+            opts["format"] = "bestaudio/best"
+            opts["postprocessors"] = [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": job.bitrate,
+                },
+                {"key": "FFmpegMetadata"},
+            ]
+            expected_ext = ".mp3"
+        elif job.mode == "m4a":
+            opts["format"] = "bestaudio[ext=m4a]/bestaudio/best"
+            opts["postprocessors"] = [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "m4a",
+                    "preferredquality": "0",
+                },
+                {"key": "FFmpegMetadata"},
+            ]
+            expected_ext = ".m4a"
+        else:
+            h = job.height
+            opts["format"] = (
+                f"bestvideo[height<={h}][ext=mp4]+bestaudio[ext=m4a]/"
+                f"bestvideo[height<={h}]+bestaudio/"
+                f"best[height<={h}]/best"
+            )
+            opts["merge_output_format"] = "mp4"
+            opts["postprocessors"] = [{"key": "FFmpegMetadata"}]
+            expected_ext = ".mp4"
+
+        try:
+            job.status = "downloading"
+            job.message = "Đang kết nối tới YouTube..."
+            job.updated_at = time.time()
+
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(job.url, download=True)
+
+            title = (info or {}).get("title") or f"youtube_{job.job_id}"
+            job.title = title
+
+            # Find final output file in job_dir
+            candidates = [
+                p
+                for p in job_dir.iterdir()
+                if p.is_file() and not p.name.endswith(".part")
+            ]
+            final_file = next(
+                (p for p in candidates if p.suffix.lower() == expected_ext),
+                candidates[0] if candidates else None,
+            )
+            if not final_file or not final_file.exists():
+                raise RuntimeError("Không tìm thấy file thành phẩm sau khi chuyển đổi.")
+
+            safe_title = sanitize_filename(title, fallback=f"youtube_{job.job_id}")
+            job.download_filename = f"{safe_title}{final_file.suffix.lower()}"
+            job.file_path = str(final_file)
+            job.file_size = final_file.stat().st_size
+            job.progress = 100.0
+            job.status = "ready"
+            job.speed = ""
+            job.eta = ""
+            job.message = "Hoàn tất! Sẵn sàng tải về máy."
+            job.updated_at = time.time()
+
+        except Exception as exc:
+            job.status = "error"
+            job.error = friendly_error_message(exc)
+            job.message = job.error
+            job.updated_at = time.time()
+            shutil.rmtree(job_dir, ignore_errors=True)
+
+    def cleanup_expired(self) -> int:
+        cutoff = time.time() - (settings.FILE_TTL_MINUTES * 60)
+        removed = 0
+        for job_id in list(self.jobs.keys()):
+            job = self.jobs[job_id]
+            if job.status in ("ready", "error") and job.updated_at < cutoff:
+                job_dir = settings.DOWNLOAD_DIR / job_id
+                shutil.rmtree(job_dir, ignore_errors=True)
+                self.jobs.pop(job_id, None)
+                removed += 1
+
+        # Also sweep orphan folders left from previous restarts
+        if settings.DOWNLOAD_DIR.exists():
+            for child in settings.DOWNLOAD_DIR.iterdir():
+                if child.is_dir() and child.name not in self.jobs:
+                    try:
+                        if child.stat().st_mtime < cutoff:
+                            shutil.rmtree(child, ignore_errors=True)
+                    except OSError:
+                        pass
+        return removed
+
+
+job_manager = JobManager()
+
+
+async def run_extract_info(url: str) -> dict[str, Any]:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, extract_video_info, url)
+
+
+async def run_suggest(query: str, limit: int = 8) -> list[str]:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, fetch_search_suggestions, query, limit)
+
+
+async def run_search(query: str, limit: int = 8) -> list[dict[str, Any]]:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, search_youtube_videos, query, limit)

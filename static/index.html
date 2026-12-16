@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CleanTube" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <title>CleanTube — Tìm &amp; Tải YouTube MP3 / MP4 Sạch 100%</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M9 17V7l10 5-10 5z" fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">CleanTube</div>
+        <div class="brand-sub">Không quảng cáo • Không redirect • Dùng mượt trên ĐT</div>
+      </div>
+    </div>
+
+    <div class="server-pills" id="serverPills">
+      <span class="pill" id="pillStatus">Đang kiểm tra server...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Tìm &amp; tải YouTube sang <span class="accent">MP3</span> / <span class="accent-2">MP4</span></h1>
+      <p class="hero-desc">
+        Gõ tên bài hát / từ khóa để tìm trực tiếp theo thời gian thực, hoặc dán thẳng link YouTube vào bên dưới.
+      </p>
+
+      <div id="accessKeyBox" class="access-key-box hidden">
+        <label for="accessKeyInput">Mã truy cập:</label>
+        <input id="accessKeyInput" type="password" placeholder="Nhập mã truy cập server..." autocomplete="off" />
+      </div>
+
+      <div class="search-wrapper">
+        <form id="searchForm" class="search-box" autocomplete="off">
+          <input
+            id="urlInput"
+            type="search"
+            inputmode="search"
+            enterkeyhint="search"
+            placeholder="Nhập tên bài hát, ca sĩ hoặc dán link YouTube..."
+            autocomplete="off"
+            required
+          />
+          <button type="button" id="clearInputBtn" class="btn-icon hidden" title="Xóa nội dung" aria-label="Xóa">✕</button>
+          <button type="button" id="pasteBtn" class="btn-ghost" title="Dán từ clipboard">Dán</button>
+          <button type="submit" id="analyzeBtn" class="btn-primary">
+            <span class="btn-label">Tìm</span>
+            <span class="spinner hidden" id="analyzeSpinner"></span>
+          </button>
+        </form>
+
+        <!-- Dropdown gợi ý từ khóa thay đổi theo từng chữ gõ -->
+        <ul id="suggestList" class="suggest-dropdown hidden" role="listbox"></ul>
+      </div>
+
+      <div id="liveHint" class="live-hint hidden"></div>
+      <div id="errorBanner" class="alert-error hidden"></div>
+    </section>
+
+    <!-- Tiến trình tải (luôn nằm ngay trên cùng để dễ theo dõi trên điện thoại) -->
+    <section id="progressBox" class="progress-card hidden">
+      <div class="progress-head">
+        <span id="progressMessage">Đang khởi tạo...</span>
+        <span id="progressMeta">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div id="downloadReadyBox" class="ready-actions hidden">
+        <div class="ready-info">
+          <strong id="readyFilename">file.mp3</strong>
+          <span id="readySize"></span>
+        </div>
+        <a id="directDownloadBtn" href="#" class="btn-success" download>Lưu file về máy</a>
+      </div>
+    </section>
+
+    <!-- Chi tiết 1 video đã chọn (chọn định dạng MP3 / M4A / MP4) -->
+    <section id="resultSection" class="result-card hidden">
+      <div class="video-meta">
+        <div class="thumb-wrap">
+          <img id="videoThumb" src="" alt="Thumbnail" />
+          <span id="videoDuration" class="duration-badge">00:00</span>
+        </div>
+        <div class="meta-info">
+          <h2 id="videoTitle">Tiêu đề video</h2>
+          <div class="meta-sub">
+            <span id="videoChannel">Kênh</span>
+            <span>•</span>
+            <span id="videoViews"></span>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" data-tab="audio">Âm thanh (MP3 / M4A)</button>
+            <button type="button" class="tab" data-tab="video">Video (MP4)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="audioPanel" class="format-grid"></div>
+      <div id="videoPanel" class="format-grid hidden"></div>
+    </section>
+
+    <!-- Kết quả tìm kiếm live theo từ khóa -->
+    <section id="searchResultsSection" class="search-results-card hidden">
+      <div class="section-head">
+        <h3 id="searchResultsTitle">Kết quả tìm kiếm</h3>
+        <span id="searchStatusBadge" class="search-badge hidden">Đang cập nhật...</span>
+      </div>
+      <div id="searchResultsList" class="search-results-list"></div>
+    </section>
+
+    <section id="historySection" class="history-card hidden">
+      <div class="history-head">
+        <h3>Tải gần đây trong phiên này</h3>
+        <button type="button" id="clearHistoryBtn" class="btn-link">Xóa danh sách</button>
+      </div>
+      <ul id="historyList" class="history-list"></ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>FastAPI + yt-dlp + FFmpeg</span>
+    <span>•</span>
+    <span>Thêm vào màn hình chính ĐT để dùng như app</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
