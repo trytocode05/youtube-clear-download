@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -40,6 +41,12 @@ _CACHE_TTL_SECONDS = 90
 # doesn't have to re-run yt-dlp + Deno a second time after /api/info
 _STREAM_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _STREAM_CACHE_TTL = 900
+
+# In-flight background pre-resolve events keyed by video_id so download jobs
+# can wait for and reuse an already-running extraction instead of duplicating CPU work
+_PRE_RESOLVE_LOCK = threading.Lock()
+_PRE_RESOLVE_EVENTS: dict[str, threading.Event] = {}
+_PRE_RESOLVE_SEM = threading.Semaphore(1)
 
 
 def _extract_video_id(url: str) -> str | None:
@@ -371,10 +378,6 @@ def _base_ydl_opts() -> dict[str, Any]:
     if ffmpeg_loc:
         opts["ffmpeg_location"] = ffmpeg_loc
 
-    # Prefer ultra-lightweight QuickJS on low-CPU containers (e.g. Render 0.1 vCPU), fallback to Deno
-    if shutil.which("qjs"):
-        opts["js_runtimes"] = {"quickjs": {}, "deno": {}}
-
     cookies_path = settings.active_cookies_path
     if cookies_path:
         opts["cookiefile"] = cookies_path
@@ -454,18 +457,92 @@ def _fast_oembed_info(clean_url: str, vid: str) -> dict[str, Any] | None:
     }
 
 
+def _pre_resolve_audio_streams(vid: str, canonical_url: str) -> None:
+    """Silently warm _STREAM_CACHE in background right after /api/info oEmbed returns."""
+    if not _PRE_RESOLVE_SEM.acquire(blocking=False):
+        return
+    ev = threading.Event()
+    with _PRE_RESOLVE_LOCK:
+        if _stream_cache_get(canonical_url) or vid in _PRE_RESOLVE_EVENTS:
+            _PRE_RESOLVE_SEM.release()
+            return
+        _PRE_RESOLVE_EVENTS[vid] = ev
+
+    def _worker() -> None:
+        try:
+            opts = _base_ydl_opts()
+            opts["skip_download"] = True
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(canonical_url, download=False)
+            if not info:
+                return
+            best_audio_fmt = None
+            best_m4a_fmt = None
+            for fmt in info.get("formats") or []:
+                vcodec = fmt.get("vcodec") or "none"
+                acodec = fmt.get("acodec") or "none"
+                proto = (fmt.get("protocol") or "").lower()
+                if vcodec == "none" and acodec != "none" and fmt.get("url") and proto in ("https", "http"):
+                    abr = fmt.get("abr") or fmt.get("tbr") or 0
+                    if not best_audio_fmt or abr > (best_audio_fmt.get("abr") or best_audio_fmt.get("tbr") or 0):
+                        best_audio_fmt = fmt
+                    if (fmt.get("ext") or "").lower() == "m4a":
+                        if not best_m4a_fmt or abr > (best_m4a_fmt.get("abr") or best_m4a_fmt.get("tbr") or 0):
+                            best_m4a_fmt = fmt
+            if best_audio_fmt or best_m4a_fmt:
+                _stream_cache_set(
+                    vid,
+                    {
+                        "title": info.get("title", "YouTube Video"),
+                        "uploader": info.get("uploader") or info.get("channel") or "",
+                        "best_m4a": (
+                            {
+                                "url": best_m4a_fmt["url"],
+                                "ext": best_m4a_fmt.get("ext") or "m4a",
+                                "headers": best_m4a_fmt.get("http_headers") or {},
+                            }
+                            if best_m4a_fmt
+                            else None
+                        ),
+                        "best_audio": (
+                            {
+                                "url": best_audio_fmt["url"],
+                                "ext": best_audio_fmt.get("ext") or "webm",
+                                "headers": best_audio_fmt.get("http_headers") or {},
+                            }
+                            if best_audio_fmt
+                            else None
+                        ),
+                    },
+                )
+        except Exception:
+            pass
+        finally:
+            ev.set()
+            with _PRE_RESOLVE_LOCK:
+                _PRE_RESOLVE_EVENTS.pop(vid, None)
+            _PRE_RESOLVE_SEM.release()
+            gc.collect()
+
+    threading.Thread(target=_worker, daemon=True, name=f"pre-{vid}").start()
+
+
 def extract_video_info(url: str) -> dict[str, Any]:
     clean_url = validate_youtube_url(url)
     vid_key = _extract_video_id(clean_url)
     if vid_key:
         cached_info = _cache_get(f"info:{vid_key}")
         if cached_info is not None:
+            if not _stream_cache_get(clean_url) and job_manager.active_count() == 0:
+                _pre_resolve_audio_streams(vid_key, cached_info["webpage_url"])
             return cached_info
 
         # Ultra-fast instant metadata (~150ms) so pasting links on mobile feels instant
         fast_info = _fast_oembed_info(clean_url, vid_key)
         if fast_info is not None:
             _cache_set(f"info:{vid_key}", fast_info)
+            if job_manager.active_count() == 0:
+                _pre_resolve_audio_streams(vid_key, fast_info["webpage_url"])
             return fast_info
 
     opts = _base_ydl_opts()
@@ -790,10 +867,23 @@ class JobManager:
                         break
 
     def _try_fast_audio_path(self, job: DownloadJob, job_dir: Path) -> bool:
-        """Fast path using cached direct stream URL from /api/info (skips 2nd yt-dlp + Deno run)."""
+        """Fast path using cached direct stream URL from /api/info or waiting for in-flight pre-resolve."""
         if job.mode not in ("m4a", "mp3"):
             return False
+
         cached = _stream_cache_get(job.url)
+        if not cached:
+            vid = _extract_video_id(job.url)
+            if vid:
+                with _PRE_RESOLVE_LOCK:
+                    in_flight = _PRE_RESOLVE_EVENTS.get(vid)
+                if in_flight is not None:
+                    job.status = "downloading"
+                    job.message = "Đang hoàn tất giải mã luồng âm thanh..."
+                    job.updated_at = time.time()
+                    in_flight.wait(timeout=35)
+                    cached = _stream_cache_get(job.url)
+
         if not cached:
             return False
 

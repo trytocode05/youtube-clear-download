@@ -15,10 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Cài QuickJS-NG (siêu nhẹ ~1.5MB cho 0.1 vCPU) + Deno (dự phòng)
-RUN curl -fsSL https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-linux-x86_64 -o /usr/local/bin/qjs && \
-    chmod +x /usr/local/bin/qjs && \
-    /usr/local/bin/qjs --version || true
+# Cài Deno (V8 JIT nhanh gấp đôi QuickJS khi giải mã YouTube base.js 2.5MB)
 RUN curl -fsSL https://deno.land/install.sh | sh && deno --version
 
 WORKDIR /app
