@@ -192,10 +192,10 @@ els.urlInput.addEventListener("input", () => {
     fetchSuggestions(val);
   }, 160);
 
-  // 2. Real-time YouTube video search as query evolves
+  // 2. Real-time YouTube video search (ultra-fast via Innertube API)
   state.searchTimer = setTimeout(() => {
     performSearch(val, { isLive: true });
-  }, 750);
+  }, 400);
 });
 
 // Keyboard navigation for suggestions
@@ -374,11 +374,14 @@ function renderSearchResults(results, query) {
             ${escapeHtml(item.uploader)}${item.view_count ? " • " + formatViews(item.view_count) : ""}
           </div>
           <div class="search-actions">
-            <button type="button" class="btn-quick-mp3" data-url="${escapeHtml(item.webpage_url)}">
-              ⚡ MP3 nhanh
+            <button type="button" class="btn-quick-mp3" data-url="${escapeHtml(item.webpage_url)}" data-mode="m4a">
+              ⚡ Tải nhanh (M4A)
+            </button>
+            <button type="button" class="btn-quick-mp3" data-url="${escapeHtml(item.webpage_url)}" data-mode="mp3">
+              MP3
             </button>
             <button type="button" class="btn-more-fmt" data-url="${escapeHtml(item.webpage_url)}">
-              Chọn MP3 / MP4
+              Khác
             </button>
           </div>
         </div>
@@ -400,9 +403,10 @@ function renderSearchResults(results, query) {
   els.searchResultsList.querySelectorAll(".btn-quick-mp3").forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetUrl = btn.dataset.url;
+      const mode = btn.dataset.mode || "mp3";
       if (targetUrl) {
         hideSuggestions();
-        startDownload({ url: targetUrl, mode: "mp3", bitrate: "192", height: 720 });
+        startDownload({ url: targetUrl, mode, bitrate: "192", height: 720 });
       }
     });
   });

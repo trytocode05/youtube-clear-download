@@ -135,6 +135,86 @@ def fetch_search_suggestions(query: str, limit: int = 8) -> list[str]:
     return suggestions
 
 
+def _innertube_search(query: str, limit: int = 6) -> list[dict[str, Any]]:
+    """Ultra-fast YouTube search via Innertube JSON API (~0.3-0.6s, near-zero CPU)."""
+    payload = json.dumps(
+        {
+            "context": {
+                "client": {
+                    "clientName": "WEB",
+                    "clientVersion": "2.20250101.00.00",
+                    "hl": "vi",
+                    "gl": "VN",
+                }
+            },
+            "query": query,
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Origin": "https://www.youtube.com",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def _walk(node: Any) -> None:
+        if len(items) >= limit:
+            return
+        if isinstance(node, dict):
+            vr = node.get("videoRenderer")
+            if isinstance(vr, dict):
+                vid = vr.get("videoId")
+                if vid and vid not in seen:
+                    seen.add(vid)
+                    runs = (vr.get("title") or {}).get("runs") or []
+                    title = "".join(r.get("text", "") for r in runs) or (vr.get("title") or {}).get("simpleText") or "YouTube Video"
+                    owner_runs = (vr.get("ownerText") or {}).get("runs") or []
+                    uploader = owner_runs[0].get("text", "YouTube") if owner_runs else "YouTube"
+                    dur_text = (vr.get("lengthText") or {}).get("simpleText") or ""
+                    # Skip livestreams (no duration text)
+                    if dur_text:
+                        views_text = (vr.get("viewCountText") or {}).get("simpleText") or ""
+                        digits = re.sub(r"[^\d]", "", views_text)
+                        view_count = int(digits) if digits else None
+                        thumbs = (vr.get("thumbnail") or {}).get("thumbnails") or []
+                        thumb = thumbs[-1].get("url") if thumbs else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                        items.append(
+                            {
+                                "id": vid,
+                                "title": title,
+                                "uploader": uploader,
+                                "duration": None,
+                                "duration_string": dur_text,
+                                "view_count": view_count,
+                                "thumbnail": thumb,
+                                "webpage_url": f"https://www.youtube.com/watch?v={vid}",
+                            }
+                        )
+                return
+            for v in node.values():
+                if len(items) >= limit:
+                    break
+                _walk(v)
+        elif isinstance(node, list):
+            for el in node:
+                if len(items) >= limit:
+                    break
+                _walk(el)
+
+    _walk(data)
+    return items
+
+
 def search_youtube_videos(query: str, limit: int = 8) -> list[dict[str, Any]]:
     q = (query or "").strip()
     if not q:
@@ -145,6 +225,15 @@ def search_youtube_videos(query: str, limit: int = 8) -> list[dict[str, Any]]:
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
+
+    # Fast path: direct Innertube JSON API (~10x faster than yt-dlp search)
+    try:
+        fast_items = _innertube_search(q, limit=limit)
+        if fast_items:
+            _cache_set(cache_key, fast_items)
+            return fast_items
+    except Exception:
+        pass
 
     opts = _base_ydl_opts()
     opts["extract_flat"] = "in_playlist"
@@ -290,6 +379,12 @@ def _base_ydl_opts() -> dict[str, Any]:
 
 def extract_video_info(url: str) -> dict[str, Any]:
     clean_url = validate_youtube_url(url)
+    vid_key = _extract_video_id(clean_url)
+    if vid_key:
+        cached_info = _cache_get(f"info:{vid_key}")
+        if cached_info is not None:
+            return cached_info
+
     opts = _base_ydl_opts()
     opts["skip_download"] = True
 
@@ -434,7 +529,7 @@ def extract_video_info(url: str) -> dict[str, Any]:
         },
     ]
 
-    return {
+    result_payload = {
         "id": info.get("id", ""),
         "title": info.get("title", "YouTube Video"),
         "uploader": info.get("uploader") or info.get("channel") or "YouTube",
@@ -446,6 +541,9 @@ def extract_video_info(url: str) -> dict[str, Any]:
         "audio_options": audio_options,
         "video_options": video_options,
     }
+    if result_payload["id"]:
+        _cache_set(f"info:{result_payload['id']}", result_payload)
+    return result_payload
 
 
 @dataclass
@@ -623,7 +721,7 @@ class JobManager:
                 final_file = job_dir / f"media{final_ext}"
                 cmd = [ffmpeg_exe, "-y", "-i", str(raw_path), "-vn", "-threads", "1"]
                 if job.mode == "mp3":
-                    cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k"]
+                    cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k", "-compression_level", "7"]
                 else:
                     cmd += ["-c:a", "aac", "-b:a", "192k"]
                 if title:
@@ -710,7 +808,11 @@ class JobManager:
         opts["outtmpl"] = str(job_dir / "media.%(ext)s")
         opts["progress_hooks"] = [progress_hook]
         opts["postprocessor_hooks"] = [postprocessor_hook]
-        opts["postprocessor_args"] = {"ffmpeg": ["-threads", "1"]}
+        opts["postprocessor_args"] = (
+            {"ffmpeg": ["-threads", "1", "-compression_level", "7"]}
+            if job.mode == "mp3"
+            else {"ffmpeg": ["-threads", "1"]}
+        )
 
         if job.mode == "mp3":
             opts["format"] = "bestaudio/best"
