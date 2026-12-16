@@ -5,6 +5,7 @@ import gc
 import json
 import re
 import shutil
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -34,6 +35,41 @@ VALID_VIDEO_HEIGHTS = {360, 480, 720, 1080, 1440, 2160}
 # Simple in-memory TTL cache for suggest & search queries
 _QUERY_CACHE: dict[str, tuple[float, Any]] = {}
 _CACHE_TTL_SECONDS = 90
+
+# Cache resolved direct audio stream URLs for 15 minutes so /api/download
+# doesn't have to re-run yt-dlp + Deno a second time after /api/info
+_STREAM_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_STREAM_CACHE_TTL = 900
+
+
+def _extract_video_id(url: str) -> str | None:
+    m = re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else None
+
+
+def _stream_cache_set(video_id: str, data: dict[str, Any]) -> None:
+    if not video_id:
+        return
+    if len(_STREAM_CACHE) > 80:
+        now = time.time()
+        for k in list(_STREAM_CACHE.keys()):
+            if _STREAM_CACHE[k][0] <= now:
+                _STREAM_CACHE.pop(k, None)
+    _STREAM_CACHE[video_id] = (time.time() + _STREAM_CACHE_TTL, data)
+
+
+def _stream_cache_get(url: str) -> dict[str, Any] | None:
+    vid = _extract_video_id(url)
+    if not vid:
+        return None
+    item = _STREAM_CACHE.get(vid)
+    if not item:
+        return None
+    expires_at, data = item
+    if time.time() > expires_at:
+        _STREAM_CACHE.pop(vid, None)
+        return None
+    return data
 
 
 def _cache_get(key: str) -> Any | None:
@@ -280,6 +316,8 @@ def extract_video_info(url: str) -> dict[str, Any]:
 
     # Collect available video heights and estimate file sizes
     best_audio_size = 0
+    best_audio_fmt: dict[str, Any] | None = None
+    best_m4a_fmt: dict[str, Any] | None = None
     height_sizes: dict[int, int] = {}
     for fmt in formats:
         vcodec = fmt.get("vcodec") or "none"
@@ -288,11 +326,46 @@ def extract_video_info(url: str) -> dict[str, Any]:
         if vcodec == "none" and acodec != "none":
             if fsize > best_audio_size:
                 best_audio_size = int(fsize)
+            if fmt.get("url"):
+                abr = fmt.get("abr") or fmt.get("tbr") or 0
+                if not best_audio_fmt or abr > (best_audio_fmt.get("abr") or best_audio_fmt.get("tbr") or 0):
+                    best_audio_fmt = fmt
+                if (fmt.get("ext") or "").lower() == "m4a":
+                    if not best_m4a_fmt or abr > (best_m4a_fmt.get("abr") or best_m4a_fmt.get("tbr") or 0):
+                        best_m4a_fmt = fmt
         elif vcodec != "none":
             h = fmt.get("height")
             if isinstance(h, int) and h >= 240:
                 if h not in height_sizes or fsize > height_sizes[h]:
                     height_sizes[h] = int(fsize)
+
+    vid = info.get("id", "")
+    if vid and (best_audio_fmt or best_m4a_fmt):
+        _stream_cache_set(
+            vid,
+            {
+                "title": info.get("title", "YouTube Video"),
+                "uploader": info.get("uploader") or info.get("channel") or "",
+                "best_m4a": (
+                    {
+                        "url": best_m4a_fmt["url"],
+                        "ext": best_m4a_fmt.get("ext") or "m4a",
+                        "headers": best_m4a_fmt.get("http_headers") or {},
+                    }
+                    if best_m4a_fmt
+                    else None
+                ),
+                "best_audio": (
+                    {
+                        "url": best_audio_fmt["url"],
+                        "ext": best_audio_fmt.get("ext") or "webm",
+                        "headers": best_audio_fmt.get("http_headers") or {},
+                    }
+                    if best_audio_fmt
+                    else None
+                ),
+            },
+        )
 
     standard_heights = [2160, 1440, 1080, 720, 480, 360]
     available_heights = sorted(height_sizes.keys(), reverse=True)
@@ -469,9 +542,125 @@ class JobManager:
     def get_job(self, job_id: str) -> DownloadJob | None:
         return self.jobs.get(job_id)
 
+    def _download_direct_stream(
+        self,
+        job: DownloadJob,
+        stream_info: dict[str, Any],
+        dest_path: Path,
+        max_pct: float,
+    ) -> None:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        headers.update(stream_info.get("headers") or {})
+        req = urllib.request.Request(stream_info["url"], headers=headers)
+        started = time.time()
+        downloaded = 0
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            with dest_path.open("wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    downloaded += len(chunk)
+                    elapsed = max(0.1, time.time() - started)
+                    bps = downloaded / elapsed
+                    if total > 0:
+                        job.progress = min(max_pct, (downloaded / total) * max_pct)
+                    job.speed = (
+                        f"{bps / (1024 * 1024):.1f} MB/s"
+                        if bps >= 1024 * 1024
+                        else f"{bps / 1024:.0f} KB/s"
+                    )
+                    job.updated_at = time.time()
+
+    def _try_fast_audio_path(self, job: DownloadJob, job_dir: Path) -> bool:
+        """Fast path using cached direct stream URL from /api/info (skips 2nd yt-dlp + Deno run)."""
+        if job.mode not in ("m4a", "mp3"):
+            return False
+        cached = _stream_cache_get(job.url)
+        if not cached:
+            return False
+
+        stream = cached.get("best_m4a") if job.mode == "m4a" else (cached.get("best_audio") or cached.get("best_m4a"))
+        if not stream or not stream.get("url"):
+            return False
+
+        try:
+            job.status = "downloading"
+            job.message = "Đang tải trực tiếp luồng âm thanh (chế độ tăng tốc)..."
+            job.updated_at = time.time()
+
+            raw_ext = stream.get("ext") or "m4a"
+            raw_path = job_dir / f"raw.{raw_ext}"
+            self._download_direct_stream(
+                job,
+                stream,
+                raw_path,
+                max_pct=96.0 if job.mode == "m4a" else 80.0,
+            )
+
+            title = cached.get("title") or f"youtube_{job.job_id}"
+            uploader = cached.get("uploader") or ""
+            job.title = title
+            safe_title = sanitize_filename(title, fallback=f"youtube_{job.job_id}")
+
+            if job.mode == "m4a" and raw_ext.lower() == "m4a":
+                final_file = job_dir / "media.m4a"
+                raw_path.rename(final_file)
+            else:
+                ffmpeg_exe = detect_ffmpeg_location()
+                if not ffmpeg_exe:
+                    return False
+                job.status = "converting"
+                job.progress = 85.0
+                job.speed = ""
+                job.eta = ""
+                job.message = "Đang chuyển mã sang MP3 bằng FFmpeg..."
+                job.updated_at = time.time()
+
+                final_ext = ".mp3" if job.mode == "mp3" else ".m4a"
+                final_file = job_dir / f"media{final_ext}"
+                cmd = [ffmpeg_exe, "-y", "-i", str(raw_path), "-vn", "-threads", "1"]
+                if job.mode == "mp3":
+                    cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k"]
+                else:
+                    cmd += ["-c:a", "aac", "-b:a", "192k"]
+                if title:
+                    cmd += ["-metadata", f"title={title}"]
+                if uploader:
+                    cmd += ["-metadata", f"artist={uploader}"]
+                cmd.append(str(final_file))
+
+                proc = subprocess.run(cmd, capture_output=True, timeout=300)
+                raw_path.unlink(missing_ok=True)
+                if proc.returncode != 0 or not final_file.is_file():
+                    return False
+
+            job.download_filename = f"{safe_title}{final_file.suffix.lower()}"
+            job.file_path = str(final_file)
+            job.file_size = final_file.stat().st_size
+            job.progress = 100.0
+            job.status = "ready"
+            job.speed = ""
+            job.eta = ""
+            job.message = "Hoàn tất! Sẵn sàng tải về máy."
+            job.updated_at = time.time()
+            return True
+        except Exception:
+            for p in job_dir.iterdir():
+                if p.is_file():
+                    p.unlink(missing_ok=True)
+            return False
+
     def _run_job(self, job: DownloadJob) -> None:
         job_dir = settings.DOWNLOAD_DIR / job.job_id
         job_dir.mkdir(parents=True, exist_ok=True)
+
+        # Try ultra-fast cached direct download first (saves ~15s on Render Free CPU)
+        if self._try_fast_audio_path(job, job_dir):
+            gc.collect()
+            return
 
         def _format_speed(bps: float | None) -> str:
             if not bps or bps <= 0:

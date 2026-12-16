@@ -195,7 +195,7 @@ els.urlInput.addEventListener("input", () => {
   // 2. Real-time YouTube video search as query evolves
   state.searchTimer = setTimeout(() => {
     performSearch(val, { isLive: true });
-  }, 550);
+  }, 750);
 });
 
 // Keyboard navigation for suggestions
@@ -330,7 +330,7 @@ async function performSearch(query, { isLive = false } = {}) {
 
   try {
     const res = await fetch(
-      `/api/search?q=${encodeURIComponent(q)}&limit=8`,
+      `/api/search?q=${encodeURIComponent(q)}&limit=6`,
       { headers: apiHeaders(false), signal: state.searchController.signal }
     );
     const data = await res.json();
