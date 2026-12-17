@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050508" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,177 +11,158 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icon.svg" />
-  <title>CleanTube — Không Gian Tải YouTube MP3 / MP4 Sạch Tuyệt Đối</title>
+  <title>CleanTube — Tìm &amp; Tải YouTube MP3 / MP4 Sạch 100%</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Geist:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=Silkscreen:wght@400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
-  <!-- Ambient Celestial Light Filaments Canvas (Ambrel + Dunelight) -->
-  <canvas id="dreamCanvas" class="dream-canvas" aria-hidden="true"></canvas>
-
   <!-- =========================================================
-       SECTION 1: ETHEREAL DREAMSCAPE HERO (DUNELIGHT × FACET × AMBREL)
+       BLOCK 1 — ASME LIQUID GLASS HERO (FIRST LAYOUT)
        ========================================================= -->
-  <section id="top" class="hero-shell">
-    <div class="hero-frame">
-      <!-- Dreamy Iridescent Horizon Looping Video with Instant Poster -->
-      <video
-        id="heroVideo"
-        class="hero-video"
-        muted
-        autoplay
-        loop
-        playsinline
-        preload="auto"
-        poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260812_054351_d1d948b3-b00a-4bf2-b434-55f373010de8.png"
-        aria-hidden="true"
-      >
-        <source
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4"
-          type="video/mp4"
-        />
-      </video>
+  <section id="top" class="asme-hero">
+    <!-- Full-viewport crossfade background video -->
+    <video
+      id="heroVideo"
+      class="asme-hero-video"
+      muted
+      autoplay
+      playsinline
+      preload="auto"
+      aria-hidden="true"
+    >
+      <source
+        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260405_074625_a81f018a-956b-43fb-9aee-4d1508e30e6a.mp4"
+        type="video/mp4"
+      />
+    </video>
 
-      <!-- Iridescent Veil, Solar Bloom & Film Grain -->
-      <div class="hero-aurora" aria-hidden="true"></div>
-      <div class="noise-overlay" aria-hidden="true"></div>
-      <div class="hero-vignette" aria-hidden="true"></div>
-
-      <!-- Floating Smoked-Glass Pill Navbar -->
-      <header class="topbar-wrap">
-        <nav class="topbar smoked-glass" aria-label="Điều hướng chính">
-          <a href="#top" class="brand">
-            <span class="brand-orb" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
-                <path d="M8.5 6.5v11l9.5-5.5-9.5-5.5z" fill="currentColor" />
-              </svg>
-            </span>
-            <span class="brand-name">CleanTube</span>
+    <!-- Navbar (Liquid-Glass Rounded-Full Pill) -->
+    <header class="asme-nav-wrap">
+      <nav class="asme-nav liquid-glass" aria-label="Điều hướng chính">
+        <div class="asme-nav-left">
+          <a href="#top" class="asme-brand">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M2 12h20" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            <span>CleanTube</span>
           </a>
 
-          <div class="nav-links">
-            <a href="#top" class="nav-link active">
-              <span>Tải ngay</span>
-              <span class="nav-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            </a>
-            <a href="#manifesto" class="nav-link"><span>Không gian</span></a>
-            <a href="#features" class="nav-link"><span>Tính năng</span></a>
+          <div class="asme-nav-links">
+            <a href="#features">Tính năng</a>
+            <a href="#nexum">Hiệu năng</a>
+            <a href="#measured">Khám phá</a>
           </div>
+        </div>
 
+        <div class="asme-nav-right">
           <div class="server-pills" id="serverPills">
             <span class="pill" id="pillStatus">Đang kiểm tra...</span>
           </div>
-        </nav>
-      </header>
-
-      <!-- Centered Dreamy Hero Stage -->
-      <div class="hero-stage">
-        <div class="trust-pill reveal-up" style="--delay: 0.05s">
-          <span class="gold-ring" aria-hidden="true"></span>
-          <span>Sạch 100% &bull; Không quảng cáo<span class="hide-xs"> &bull; Tốc độ ánh sáng</span></span>
+          <a href="#services" class="asme-login-btn liquid-glass">Dịch vụ</a>
         </div>
+      </nav>
+    </header>
 
-        <h1 class="hero-headline reveal-up" style="--delay: 0.14s">
-          <span class="headline-line">Chạm nhẹ, tải <em class="font-serif italic headline-em">trọn vẹn</em></span>
-          <span class="headline-line headline-subline">mọi giai điệu <em class="font-serif italic headline-em">&amp; khung hình.</em></span>
-        </h1>
+    <!-- Centered Hero Content -->
+    <div class="asme-hero-content">
+      <h1 class="asme-hero-heading">
+        Tải nhạc <em class="italic">trọn vẹn</em>
+      </h1>
 
-        <p class="hero-subhead reveal-up" style="--delay: 0.24s">
-          Gõ tên bài hát để tìm trực tiếp theo thời gian thực hoặc dán liên kết YouTube — trích xuất MP3 320kbps, M4A và MP4 tinh khiết không tạp âm.
-        </p>
+      <!-- Access Key Box (shown only when API_ACCESS_KEY is required) -->
+      <div id="accessKeyBox" class="access-key-box liquid-glass hidden">
+        <label for="accessKeyInput">Mã truy cập</label>
+        <input
+          id="accessKeyInput"
+          type="password"
+          placeholder="Nhập mã truy cập server..."
+          autocomplete="off"
+        />
+      </div>
 
-        <!-- Access Key Box (shown only when API_ACCESS_KEY is required) -->
-        <div id="accessKeyBox" class="access-key-box smoked-glass hidden">
-          <label for="accessKeyInput">Mã truy cập</label>
+      <!-- Liquid-Glass Search / Link Pill -->
+      <div class="search-wrapper">
+        <form id="searchForm" class="asme-input-pill liquid-glass" autocomplete="off">
           <input
-            id="accessKeyInput"
-            type="password"
-            placeholder="Nhập mã truy cập server..."
+            id="urlInput"
+            type="search"
+            inputmode="search"
+            enterkeyhint="search"
+            placeholder="Tìm tên bài hát hoặc dán link YouTube..."
             autocomplete="off"
+            required
           />
-        </div>
 
-        <!-- Luminous Smoked-Glass Search Capsule with Cursor Aura -->
-        <div class="search-wrapper reveal-up" style="--delay: 0.34s">
-          <form id="searchForm" class="search-box smoked-glass aura-surface" autocomplete="off">
-            <span class="search-leading-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7.5" />
-                <path d="m20 20-3.8-3.8" />
-              </svg>
-            </span>
+          <button
+            type="button"
+            id="clearInputBtn"
+            class="btn-icon hidden"
+            title="Xóa nội dung"
+            aria-label="Xóa"
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
 
-            <input
-              id="urlInput"
-              type="search"
-              inputmode="search"
-              enterkeyhint="search"
-              placeholder="Gõ tên bài hát, ca sĩ hoặc dán link YouTube..."
-              autocomplete="off"
-              required
-            />
+          <button type="button" id="pasteBtn" class="btn-paste" title="Dán từ clipboard">
+            Dán
+          </button>
 
-            <button
-              type="button"
-              id="clearInputBtn"
-              class="btn-icon hidden"
-              title="Xóa nội dung"
-              aria-label="Xóa"
-            >
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
+          <button type="submit" id="analyzeBtn" class="asme-submit-circle" title="Tìm kiếm / Phân tích" aria-label="Tìm">
+            <span class="btn-label sr-only">Tìm</span>
+            <span class="spinner hidden" id="analyzeSpinner"></span>
+            <svg class="submit-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+        </form>
 
-            <button type="button" id="pasteBtn" class="btn-ghost" title="Dán từ clipboard">
-              Dán
-            </button>
-
-            <button type="submit" id="analyzeBtn" class="btn-luminous">
-              <span class="btn-label">Tìm</span>
-              <span class="spinner hidden" id="analyzeSpinner"></span>
-              <span class="btn-orb-arrow" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 12h14" />
-                  <path d="m13 6 6 6-6 6" />
-                </svg>
-              </span>
-            </button>
-          </form>
-
-          <!-- Live Autocomplete Dropdown -->
-          <ul id="suggestList" class="suggest-dropdown hidden" role="listbox"></ul>
-        </div>
-
-        <div id="liveHint" class="live-hint hidden"></div>
-        <div id="errorBanner" class="alert-error hidden"></div>
+        <!-- Autocomplete Dropdown -->
+        <ul id="suggestList" class="suggest-dropdown hidden" role="listbox"></ul>
       </div>
 
-      <!-- Minimal Celestial Stats Strip (Dunelight Signature) -->
-      <div class="hero-metrics reveal-up" style="--delay: 0.48s">
-        <div class="metric-item">
-          <span class="metric-value">320<small>kbps</small></span>
-          <span class="metric-label">MP3 chuẩn gốc</span>
-        </div>
-        <div class="metric-item">
-          <span class="metric-value">Full HD</span>
-          <span class="metric-label">MP4 ghép FFmpeg</span>
-        </div>
-        <div class="metric-item">
-          <span class="metric-value">0 Ads</span>
-          <span class="metric-label">Không chuyển hướng</span>
-        </div>
-        <div class="metric-item">
-          <span class="metric-value">Live</span>
-          <span class="metric-label">Tìm &amp; tải tức thì</span>
-        </div>
-      </div>
+      <div id="liveHint" class="live-hint hidden"></div>
+      <div id="errorBanner" class="alert-error hidden"></div>
+
+      <p class="asme-hero-subtitle">
+        Tìm kiếm YouTube trực tiếp theo thời gian thực hoặc dán liên kết để tải MP3 320kbps, M4A và MP4 sạch 100%, không quảng cáo.
+      </p>
+
+      <a href="#about" class="asme-manifesto-btn liquid-glass">Manifesto</a>
+    </div>
+
+    <!-- Social / Action Icons Footer -->
+    <div class="asme-hero-socials">
+      <button type="button" class="asme-social-btn liquid-glass js-focus-search" title="Tìm kiếm nhanh" aria-label="Tìm kiếm nhanh">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7.5" />
+          <path d="m20 20-3.8-3.8" />
+        </svg>
+      </button>
+      <a href="#features" class="asme-social-btn liquid-glass" title="Tính năng" aria-label="Tính năng">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      </a>
+      <a href="#measured" class="asme-social-btn liquid-glass" title="Khám phá Spotlight" aria-label="Khám phá">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M2 12h20" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </svg>
+      </a>
     </div>
   </section>
 
@@ -189,8 +170,7 @@
        DYNAMIC WORKSPACE (PROGRESS, FORMAT PICKER, LIVE SEARCH, HISTORY)
        ========================================================= -->
   <main id="workspace" class="workspace container">
-    <!-- Download Progress Card -->
-    <section id="progressBox" class="progress-card smoked-glass aura-surface hidden">
+    <section id="progressBox" class="progress-card liquid-glass hidden">
       <div class="progress-head">
         <span id="progressMessage">Đang khởi tạo...</span>
         <span id="progressMeta">0%</span>
@@ -203,7 +183,7 @@
           <strong id="readyFilename">file.mp3</strong>
           <span id="readySize"></span>
         </div>
-        <a id="directDownloadBtn" href="#" class="btn-luminous btn-save" download>
+        <a id="directDownloadBtn" href="#" class="btn-save-white" download>
           <span>Lưu file về máy</span>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12" />
@@ -214,8 +194,7 @@
       </div>
     </section>
 
-    <!-- Single Video Detail & Format Selector -->
-    <section id="resultSection" class="result-card smoked-glass aura-surface hidden">
+    <section id="resultSection" class="result-card liquid-glass hidden">
       <div class="video-meta">
         <div class="thumb-wrap">
           <img id="videoThumb" src="" alt="Thumbnail" />
@@ -229,7 +208,7 @@
             <span id="videoViews"></span>
           </div>
 
-          <div class="tabs smoked-glass" role="tablist">
+          <div class="tabs liquid-glass" role="tablist">
             <button type="button" class="tab active" data-tab="audio">Âm thanh (MP3 / M4A)</button>
             <button type="button" class="tab" data-tab="video">Video (MP4)</button>
           </div>
@@ -240,8 +219,7 @@
       <div id="videoPanel" class="format-grid hidden"></div>
     </section>
 
-    <!-- Live Search Results -->
-    <section id="searchResultsSection" class="search-results-card smoked-glass hidden">
+    <section id="searchResultsSection" class="search-results-card liquid-glass hidden">
       <div class="section-head">
         <h3 id="searchResultsTitle">Kết quả tìm kiếm</h3>
         <span id="searchStatusBadge" class="search-badge hidden">Đang cập nhật...</span>
@@ -249,8 +227,7 @@
       <div id="searchResultsList" class="search-results-list"></div>
     </section>
 
-    <!-- Session Download History -->
-    <section id="historySection" class="history-card smoked-glass hidden">
+    <section id="historySection" class="history-card liquid-glass hidden">
       <div class="history-head">
         <h3>Tải gần đây trong phiên này</h3>
         <button type="button" id="clearHistoryBtn" class="btn-link">Xóa danh sách</button>
@@ -260,182 +237,274 @@
   </main>
 
   <!-- =========================================================
-       SECTION 2: CELESTIAL MANIFESTO (AMBREL SOLAR BLOOM × FACET GLASS)
+       BLOCK 1B — ASME ABOUT SECTION
        ========================================================= -->
-  <section id="manifesto" class="manifesto-section">
-    <div class="manifesto-card smoked-glass aura-surface observe-reveal">
-      <div class="solar-bloom" aria-hidden="true"></div>
-      <div class="section-eyebrow">
-        <span class="gold-ring" aria-hidden="true"></span>
-        <span>KHÔNG GIAN TĨNH LẶNG</span>
-      </div>
+  <section id="about" class="asme-about">
+    <div class="asme-about-radial" aria-hidden="true"></div>
+    <div class="asme-about-inner observe-reveal">
+      <p class="asme-label">Về chúng tôi</p>
+      <h2 class="asme-about-heading">
+        Tiên phong <em class="font-serif italic asme-muted-serif">trải nghiệm</em> cho
+        <br class="hide-mobile" />
+        những tâm hồn <em class="font-serif italic asme-muted-serif">nghe, lưu và cảm thụ.</em>
+      </h2>
+    </div>
+  </section>
 
-      <h2 class="manifesto-heading">
-        <span>Nơi âm thanh trở về</span>
-        <em class="font-serif italic manifesto-serif">nguyên bản nhất.</em>
-        <span>Mọi thao tác nhẹ tựa</span>
-        <em class="font-serif italic manifesto-serif">một chạm sương mai.</em>
+  <!-- =========================================================
+       BLOCK 1C — ASME FEATURED VIDEO SECTION
+       ========================================================= -->
+  <section id="showcase" class="asme-featured">
+    <div class="asme-featured-frame observe-reveal">
+      <video
+        class="asme-featured-video"
+        muted
+        autoplay
+        loop
+        playsinline
+        preload="metadata"
+        aria-hidden="true"
+      >
+        <source
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260402_054547_9875cfc5-155a-4229-8ec8-b7ba7125cbf8.mp4"
+          type="video/mp4"
+        />
+      </video>
+      <div class="asme-featured-grad" aria-hidden="true"></div>
+      <div class="asme-featured-overlay">
+        <div class="asme-approach-card liquid-glass">
+          <span class="asme-card-eyebrow">Cách tiếp cận</span>
+          <p>
+            Chúng tôi tin vào sự tinh khiết của từng thao tác. Mọi bài hát bạn tìm kiếm đều được trích xuất trực tiếp với chất lượng cao nhất — không quảng cáo, không chuyển hướng.
+          </p>
+        </div>
+        <button type="button" class="asme-explore-pill liquid-glass js-focus-search">
+          Khám phá ngay
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       BLOCK 1D — ASME PHILOSOPHY (INNOVATION x VISION)
+       ========================================================= -->
+  <section id="philosophy" class="asme-philosophy">
+    <div class="asme-max-6xl">
+      <h2 class="asme-phil-heading observe-reveal">
+        Tốc độ <em class="font-serif italic asme-phil-x">×</em> Tĩnh lặng
       </h2>
 
-      <p id="scrollRevealText" class="manifesto-body">
-        Không còn pop-up gây nhiễu, không liên kết chuyển hướng hay chờ đợi mệt mỏi. CleanTube gói trọn sức mạnh của yt-dlp và FFmpeg trong một tầng kính mờ huyền ảo — để bạn tìm kiếm, chọn chất lượng và lưu giữ giai điệu yêu thích chỉ trong tích tắc.
+      <div class="asme-phil-grid">
+        <div class="asme-phil-media observe-reveal">
+          <video muted autoplay loop playsinline preload="metadata" aria-hidden="true">
+            <source
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260307_083826_e938b29f-a43a-41ec-a153-3d4730578ab8.mp4"
+              type="video/mp4"
+            />
+          </video>
+        </div>
+
+        <div class="asme-phil-copy observe-reveal" style="--stagger: 0.12s">
+          <div class="asme-phil-block">
+            <span class="asme-card-eyebrow">Chọn không gian của bạn</span>
+            <p>
+              Mọi trải nghiệm tuyệt vời đều bắt đầu từ sự kết hợp giữa công nghệ xử lý kỷ luật và thiết kế tối giản. CleanTube vận hành mượt mà trên cả máy tính lẫn điện thoại để biến từng cú chạm thành kết quả tức thì.
+            </p>
+          </div>
+          <div class="asme-phil-divider" aria-hidden="true"></div>
+          <div class="asme-phil-block">
+            <span class="asme-card-eyebrow">Lưu giữ nguyên bản</span>
+            <p>
+              Từ luồng âm thanh MP3 320kbps sắc nét đến video MP4 Full HD ghép chuẩn bằng FFmpeg — chúng tôi loại bỏ mọi tạp âm để bạn chỉ còn lại giai điệu và khung hình yêu thích.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       BLOCK 1E — ASME SERVICES (WHAT WE DO)
+       ========================================================= -->
+  <section id="services" class="asme-services">
+    <div class="asme-services-radial" aria-hidden="true"></div>
+    <div class="asme-max-6xl">
+      <div class="asme-services-head observe-reveal">
+        <h2>Những gì CleanTube làm</h2>
+        <span>Dịch vụ cốt lõi</span>
+      </div>
+
+      <div class="asme-services-grid">
+        <article class="asme-service-card liquid-glass observe-reveal">
+          <div class="asme-service-video-wrap">
+            <video muted autoplay loop playsinline preload="metadata" aria-hidden="true">
+              <source
+                src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260314_131748_f2ca2a28-fed7-44c8-b9a9-bd9acdd5ec31.mp4"
+                type="video/mp4"
+              />
+            </video>
+            <div class="asme-service-grad" aria-hidden="true"></div>
+          </div>
+          <div class="asme-service-body">
+            <div class="asme-service-meta">
+              <span>Tìm kiếm</span>
+              <button type="button" class="asme-arrow-circle liquid-glass js-focus-search" aria-label="Tìm kiếm">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17 17 7" />
+                  <path d="M7 7h10v10" />
+                </svg>
+              </button>
+            </div>
+            <h3>Live Search &amp; Gợi ý</h3>
+            <p>
+              Gợi ý từ khóa tức thì theo từng chữ gõ và trả danh sách video YouTube trực tiếp với nút tải nhanh MP3 1 chạm.
+            </p>
+          </div>
+        </article>
+
+        <article class="asme-service-card liquid-glass observe-reveal" style="--stagger: 0.15s">
+          <div class="asme-service-video-wrap">
+            <video muted autoplay loop playsinline preload="metadata" aria-hidden="true">
+              <source
+                src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260324_151826_c7218672-6e92-402c-9e45-f1e0f454bdc4.mp4"
+                type="video/mp4"
+              />
+            </video>
+            <div class="asme-service-grad" aria-hidden="true"></div>
+          </div>
+          <div class="asme-service-body">
+            <div class="asme-service-meta">
+              <span>Xử lý</span>
+              <button type="button" class="asme-arrow-circle liquid-glass js-focus-search" aria-label="Tải về">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17 17 7" />
+                  <path d="M7 7h10v10" />
+                </svg>
+              </button>
+            </div>
+            <h3>Trích xuất &amp; Ghép luồng</h3>
+            <p>
+              Tự động tách âm thanh chuẩn gốc và ghép hình ảnh Full HD mượt mà với tiến trình SSE thời gian thực.
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       BLOCK 2 — PRISMA WARM CREAM CINEMATIC (ABOUT + 4-COL FEATURES)
+       ========================================================= -->
+  <section id="prisma-about" class="prisma-about-section">
+    <div class="prisma-about-card observe-reveal">
+      <span class="prisma-eyebrow">Kỹ nghệ âm thanh</span>
+      <h2 class="prisma-about-heading">
+        <span>CleanTube*,</span>
+        <em class="font-serif italic">công cụ tải tinh gọn.</em>
+        <span>Chuyên biệt cho MP3 320kbps, M4A gốc và MP4 độ nét cao.</span>
+      </h2>
+      <p id="scrollRevealText" class="prisma-scroll-body">
+        Được xây dựng trên nền FastAPI, yt-dlp và FFmpeg với triết lý không quảng cáo và không làm phiền. Mỗi lần bạn dán đường dẫn hoặc gõ tên bài hát, hệ thống xử lý trực tiếp trên server và gửi file sạch về máy trong tích tắc.
       </p>
     </div>
   </section>
 
-  <!-- =========================================================
-       SECTION 3: IRIDESCENT GLASS BENTO FEATURES (FACET × DUNELIGHT)
-       ========================================================= -->
-  <section id="features" class="features-section">
-    <div class="features-inner">
-      <div class="features-header observe-reveal">
-        <div class="section-eyebrow">
-          <span class="gold-ring" aria-hidden="true"></span>
-          <span>TRẢI NGHIỆM TINH KHIẾT</span>
-        </div>
-        <h2 class="features-title-primary">Kiến trúc cho tốc độ và sự mượt mà.</h2>
-        <p class="features-title-muted">Đẹp trên màn hình lớn. Gọn gàng trong lòng bàn tay.</p>
+  <section id="features" class="prisma-features-section">
+    <div class="bg-noise" aria-hidden="true"></div>
+    <div class="prisma-features-inner">
+      <div class="prisma-features-head observe-reveal">
+        <p class="prisma-head-cream">Quy trình chuẩn studio cho mọi file tải về.</p>
+        <p class="prisma-head-gray">Tối ưu cho tốc độ. Thiết kế cho sự tinh gọn.</p>
       </div>
 
-      <div class="features-grid">
-        <!-- Card 1: Ethereal Visual Portal -->
-        <article class="feature-card feature-portal-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.04s">
-          <video
-            class="feature-bg-video"
-            muted
-            autoplay
-            loop
-            playsinline
-            preload="metadata"
-            poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261211_171725_96e73910-641d-4a11-9528-7ef7ed311555.png"
-            aria-hidden="true"
-          >
+      <div class="prisma-grid">
+        <!-- Card 1: Video Canvas -->
+        <article class="prisma-card prisma-video-card observe-reveal" style="--stagger: 0.05s">
+          <video muted autoplay loop playsinline preload="metadata" aria-hidden="true">
             <source
-              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260405_074625_a81f018a-956b-43fb-9aee-4d1508e30e6a.mp4"
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260406_133058_0504132a-0cf3-4450-a370-8ea3b05c95d4.mp4"
               type="video/mp4"
             />
           </video>
-          <div class="feature-portal-shade" aria-hidden="true"></div>
-          <div class="feature-portal-top">
-            <span class="portal-badge smoked-glass">CleanTube Engine</span>
-          </div>
-          <div class="feature-portal-bottom">
-            <p class="portal-title">Ánh sáng, âm thanh <em class="font-serif italic">&amp; tự do.</em></p>
-            <p class="portal-sub">Lưu giữ mọi khoảnh khắc không giới hạn.</p>
-          </div>
+          <div class="prisma-video-shade" aria-hidden="true"></div>
+          <p class="prisma-canvas-label">Không gian sáng tạo của bạn.</p>
         </article>
 
-        <!-- Card 2: 01 Live Search -->
-        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.12s">
-          <div class="feature-card-top">
-            <div class="feature-icon-box">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="7.5" />
-                <path d="m20 20-3.8-3.8" />
-              </svg>
-            </div>
-            <span class="feature-num">01</span>
+        <!-- Card 2: 01 -->
+        <article class="prisma-card observe-reveal" style="--stagger: 0.15s">
+          <img
+            class="prisma-card-icon"
+            src="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171918_4a5edc79-d78f-4637-ac8b-53c43c220606.png&w=1280&q=85"
+            alt=""
+            loading="lazy"
+          />
+          <div class="prisma-card-title-row">
+            <h3>Tìm kiếm trực tiếp.</h3>
+            <span>01</span>
           </div>
-
-          <h3 class="feature-card-title">Tìm kiếm trực tiếp</h3>
-
-          <ul class="feature-checklist">
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Gợi ý từ khóa tức thì ngay khi đang gõ</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Trả kết quả YouTube live không cần đổi tab</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Tự nhận diện link dán từ clipboard 1 chạm</span>
-            </li>
+          <ul class="prisma-checklist">
+            <li><span class="prisma-check">&#10003;</span><span>Gợi ý từ khóa tức thì khi đang gõ</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Hiển thị kết quả YouTube ngay trên trang</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Nhận diện link clipboard tự động 1 chạm</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Hỗ trợ nút tải nhanh MP3 tức thì</span></li>
           </ul>
-
-          <button type="button" class="feature-link js-focus-search">
-            <span>Thử tìm ngay</span>
-            <svg class="arrow-diag" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" class="prisma-learn-btn js-focus-search">
+            <span>Thử ngay</span>
+            <svg class="prisma-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
+              <path d="m12 5 7 7-7 7" />
             </svg>
           </button>
         </article>
 
-        <!-- Card 3: 02 Pure Formats -->
-        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.2s">
-          <div class="feature-card-top">
-            <div class="feature-icon-box">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 18V5l12-2v13" />
-                <circle cx="6" cy="18" r="3" />
-                <circle cx="18" cy="16" r="3" />
-              </svg>
-            </div>
-            <span class="feature-num">02</span>
+        <!-- Card 3: 02 -->
+        <article class="prisma-card observe-reveal" style="--stagger: 0.3s">
+          <img
+            class="prisma-card-icon"
+            src="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171741_ed9845ab-f5b2-4018-8ce7-07cc01823522.png&w=1280&q=85"
+            alt=""
+            loading="lazy"
+          />
+          <div class="prisma-card-title-row">
+            <h3>Định dạng chuẩn gốc.</h3>
+            <span>02</span>
           </div>
-
-          <h3 class="feature-card-title">Định dạng tinh khiết</h3>
-
-          <ul class="feature-checklist">
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>MP3 320kbps / 192kbps &amp; M4A gốc siêu nhẹ</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>MP4 HD / Full HD ghép luồng FFmpeg chuẩn xác</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Tải nhanh MP3 1 chạm ngay từ kết quả tìm kiếm</span>
-            </li>
+          <ul class="prisma-checklist">
+            <li><span class="prisma-check">&#10003;</span><span>MP3 320kbps / 192kbps &amp; M4A gốc</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>MP4 HD / Full HD ghép luồng FFmpeg</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Tên file UTF-8 sạch sẽ, giữ dấu tiếng Việt</span></li>
           </ul>
-
-          <button type="button" class="feature-link js-focus-search">
+          <button type="button" class="prisma-learn-btn js-focus-search">
             <span>Phân tích link</span>
-            <svg class="arrow-diag" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="prisma-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
+              <path d="m12 5 7 7-7 7" />
             </svg>
           </button>
         </article>
 
-        <!-- Card 4: 03 Seamless Mobile -->
-        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.28s">
-          <div class="feature-card-top">
-            <div class="feature-icon-box">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                <path d="M12 18h.01" />
-              </svg>
-            </div>
-            <span class="feature-num">03</span>
+        <!-- Card 4: 03 -->
+        <article class="prisma-card observe-reveal" style="--stagger: 0.45s">
+          <img
+            class="prisma-card-icon"
+            src="https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260405_171809_f56666dc-c099-4778-ad82-9ad4f209567b.png&w=1280&q=85"
+            alt=""
+            loading="lazy"
+          />
+          <div class="prisma-card-title-row">
+            <h3>Trải nghiệm liền mạch.</h3>
+            <span>03</span>
           </div>
-
-          <h3 class="feature-card-title">Mượt trên mọi thiết bị</h3>
-
-          <ul class="feature-checklist">
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Theo dõi phần trăm, tốc độ &amp; ETA trực tiếp</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Lưu lịch sử phiên tải để lưu lại bất cứ lúc nào</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true"></span>
-              <span>Hỗ trợ PWA — ghim ra màn hình chính như app</span>
-            </li>
+          <ul class="prisma-checklist">
+            <li><span class="prisma-check">&#10003;</span><span>Thanh tiến trình SSE + polling dự phòng</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Lưu lịch sử tải trong phiên tiện lợi</span></li>
+            <li><span class="prisma-check">&#10003;</span><span>Cài PWA lên màn hình chính điện thoại</span></li>
           </ul>
-
-          <button type="button" class="feature-link js-focus-search">
-            <span>Bắt đầu ngay</span>
-            <svg class="arrow-diag" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" class="prisma-learn-btn js-focus-search">
+            <span>Bắt đầu</span>
+            <svg class="prisma-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
+              <path d="m12 5 7 7-7 7" />
             </svg>
           </button>
         </article>
@@ -444,36 +513,133 @@
   </section>
 
   <!-- =========================================================
-       FOOTER
+       BLOCK 3 — NEXUM FULL-BLEED CINEMATIC BAND
        ========================================================= -->
-  <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <span class="footer-logo">CleanTube</span>
-        <span class="footer-meta">FastAPI &bull; yt-dlp &bull; FFmpeg</span>
+  <section id="nexum" class="nexum-section">
+    <video
+      class="nexum-bg-video"
+      autoplay
+      loop
+      muted
+      playsinline
+      preload="metadata"
+      aria-hidden="true"
+    >
+      <source
+        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260803_192301_9231ed6b-c55c-4a48-909c-4ebe11cf2e11.mp4"
+        type="video/mp4"
+      />
+    </video>
+
+    <div class="nexum-inner">
+      <div class="nexum-top-bar">
+        <div class="nexum-brand">
+          <svg viewBox="0 0 256 256" width="24" height="24" aria-hidden="true">
+            <path d="M 128 128 C 128 198.692 70.692 256 0 256 C 0 185.308 57.308 128 128 128 Z M 128 128 C 198.692 128 256 185.308 256 256 C 185.308 256 128 198.692 128 128 Z M 0 0 C 70.692 0 128 57.308 128 128 C 57.308 128 0 70.692 0 0 Z M 256 0 C 256 70.692 198.692 128 128 128 C 128 57.308 185.308 0 256 0 Z" fill="currentColor" />
+          </svg>
+          <span>nexum engine</span>
+        </div>
+        <button type="button" class="nexum-cta-pill js-focus-search">Tải ngay</button>
       </div>
 
-      <div class="footer-note">
-        Thêm vào màn hình chính điện thoại để sử dụng như ứng dụng độc lập.
-      </div>
+      <div class="nexum-bottom">
+        <div class="nexum-left">
+          <h2 class="nexum-headline">
+            Tác vụ xử lý tự động vận hành mượt mà trong khi bạn thư giãn
+          </h2>
 
-      <div class="footer-actions">
-        <button type="button" class="footer-icon-btn smoked-glass js-focus-search" title="Tìm kiếm mới" aria-label="Tìm kiếm mới">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7.5" />
-            <path d="m20 20-3.8-3.8" />
-          </svg>
-        </button>
-        <a href="#top" class="footer-icon-btn smoked-glass" title="Lên đầu trang" aria-label="Lên đầu trang">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 19V5" />
-            <path d="m6 11 6-6 6 6" />
-          </svg>
-        </a>
+          <div class="nexum-cta-capsule">
+            <input
+              type="text"
+              id="nexumQuickInput"
+              placeholder="Dán link YouTube để bắt đầu nhanh..."
+              autocomplete="off"
+            />
+            <button type="button" id="nexumQuickBtn" class="nexum-cta-pill">
+              Bắt đầu
+            </button>
+          </div>
+        </div>
+
+        <div class="nexum-cards">
+          <div class="nexum-glass-card nexum-stats-card">
+            <div class="nexum-stat-num">42,500+</div>
+            <p class="nexum-stat-body">
+              Lượt trích xuất MP3 &amp; MP4 sạch tuyệt đối hoàn tất mượt mà mỗi ngày.
+            </p>
+          </div>
+
+          <div class="nexum-glass-card nexum-quote-card">
+            <div class="nexum-quote-brand">
+              <span class="nexum-s-badge">S</span>
+              <span>Stratify</span>
+            </div>
+            <p class="nexum-quote-text">
+              "Từ khi dùng CleanTube, việc tìm và lưu nhạc chuẩn 320kbps trên điện thoại trở nên nhanh gọn và hoàn toàn không còn quảng cáo."
+            </p>
+            <div class="nexum-quote-author">
+              <img src="https://i.pravatar.cc/72?img=12" alt="Sara Klein" loading="lazy" />
+              <div>
+                <strong>Sara Klein</strong>
+                <span>Dir of Operations</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </footer>
+  </section>
 
-  <script src="/static/app.js?v=3"></script>
+  <!-- =========================================================
+       BLOCK 4 — MEASURED INTERACTIVE SPOTLIGHT REVEAL BAND
+       ========================================================= -->
+  <section id="measured" class="measured-section">
+    <!-- Layer 1: Parallax SVG Grid (48px cells) -->
+    <div id="measuredGrid" class="measured-grid-layer" aria-hidden="true">
+      <svg width="100%" height="100%">
+        <defs>
+          <pattern id="measuredGridPattern" width="48" height="48" patternUnits="userSpaceOnUse">
+            <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#64748b" stroke-width="0.6" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#measuredGridPattern)" />
+      </svg>
+    </div>
+
+    <!-- Layer 2: Atmospheric Background Image -->
+    <div class="measured-bg-image" aria-hidden="true"></div>
+
+    <!-- Layer 3: Giant Serif Watermark -->
+    <div class="measured-text-layer" aria-hidden="true">
+      <h2>MEASURED</h2>
+    </div>
+
+    <!-- Layer 4: Atmospheric Depth Haze Overlay -->
+    <div class="measured-overlay-haze" aria-hidden="true"></div>
+
+    <!-- Layer 5: Cursor-Following Spotlight Video Reveal (Bottom 60%) -->
+    <div id="spotlightLayer" class="measured-spotlight-layer" aria-hidden="true">
+      <video muted autoplay loop playsinline preload="metadata">
+        <source
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260713_162101_0d7498c5-29bb-47bf-a99f-2773c0a880a9.mp4"
+          type="video/mp4"
+        />
+      </video>
+    </div>
+
+    <!-- Subtle Floating Footer Pill inside Measured Band -->
+    <div class="measured-footer-bar">
+      <div class="measured-hint liquid-glass">
+        <span class="measured-dot"></span>
+        <span>Di chuyển con trỏ ở nửa dưới để soi chuyển động ẩn</span>
+      </div>
+      <div class="measured-links">
+        <a href="#top" class="liquid-glass measured-pill-btn">Lên đầu trang</a>
+        <a href="/404" class="liquid-glass measured-pill-btn">Xem trang 404</a>
+      </div>
+    </div>
+  </section>
+
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

@@ -799,165 +799,76 @@ els.clearHistoryBtn.addEventListener("click", () => {
 checkHealth();
 
 // =========================================================
-// ETHEREAL MOTION & DREAMSCAPE INTERACTIONS (DUNELIGHT × AMBREL × FACET)
+// MULTI-BLOCK MOTION & INTERACTIVE VISUALS (ASME × PRISMA × NEXUM × MEASURED)
 // =========================================================
 
-// 1. Hero Background Video visibility management (native loop + instant poster, pause when hidden)
-(function initHeroVideo() {
+// 1. Asme Hero Video Crossfade Loop (exact rAF fade-to-black logic, pause when hidden)
+(function initAsmeHeroVideo() {
   const video = document.getElementById("heroVideo");
   if (!video) return;
 
-  const tryPlay = () => {
-    if (!document.hidden) {
-      video.play().catch(() => {});
+  let fadeRaf = null;
+  let isFadingOut = false;
+
+  function animateOpacity(from, to, durationMs, onDone) {
+    if (fadeRaf) cancelAnimationFrame(fadeRaf);
+    const start = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - start) / durationMs);
+      video.style.opacity = String(from + (to - from) * t);
+      if (t < 1) {
+        fadeRaf = requestAnimationFrame(step);
+      } else if (onDone) {
+        onDone();
+      }
     }
-  };
+    fadeRaf = requestAnimationFrame(step);
+  }
+
+  function startVideo() {
+    if (document.hidden) return;
+    video.play().catch(() => {});
+    animateOpacity(0, 1, 500);
+  }
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       video.pause();
     } else {
-      tryPlay();
+      video.play().catch(() => {});
     }
   });
 
   if (video.readyState >= 2) {
-    tryPlay();
+    startVideo();
   } else {
-    video.addEventListener("canplay", tryPlay, { once: true });
-  }
-})();
-
-// 2. Celestial Light Filaments & Stardust Canvas (Ambrel-inspired ambient drift)
-(function initDreamCanvas() {
-  const canvas = document.getElementById("dreamCanvas");
-  if (!canvas) return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return;
+    video.addEventListener("canplay", startVideo, { once: true });
   }
 
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let rafId = null;
-
-  const particles = Array.from({ length: 42 }, (_, i) => ({
-    x: Math.random(),
-    y: Math.random(),
-    r: 0.7 + Math.random() * 1.6,
-    speedY: 0.00008 + Math.random() * 0.00018,
-    driftX: (Math.random() - 0.5) * 0.00012,
-    phase: Math.random() * Math.PI * 2,
-    hue: i % 3 === 0 ? "247, 230, 196" : i % 3 === 1 ? "185, 171, 255" : "232, 180, 216",
-  }));
-
-  const ribbons = [
-    { yBase: 0.32, amp: 46, freq: 0.0022, speed: 0.00042, color: "rgba(185, 171, 255, 0.09)", width: 1.4 },
-    { yBase: 0.58, amp: 58, freq: 0.0018, speed: -0.00034, color: "rgba(247, 230, 196, 0.08)", width: 1.2 },
-    { yBase: 0.78, amp: 42, freq: 0.0026, speed: 0.00028, color: "rgba(232, 180, 216, 0.075)", width: 1.1 },
-  ];
-
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function render(now) {
-    if (document.hidden) {
-      rafId = null;
-      return;
+  video.addEventListener("timeupdate", () => {
+    if (!video.duration || isFadingOut) return;
+    const remaining = video.duration - video.currentTime;
+    if (remaining <= 0.55) {
+      isFadingOut = true;
+      const currentOp = parseFloat(video.style.opacity || "1");
+      animateOpacity(currentOp, 0, 500);
     }
+  });
 
-    ctx.clearRect(0, 0, width, height);
-
-    // Soft flowing light filaments
-    ctx.globalCompositeOperation = "lighter";
-    for (const r of ribbons) {
-      ctx.beginPath();
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = r.width;
-      const step = Math.max(24, Math.floor(width / 36));
-      for (let x = 0; x <= width + step; x += step) {
-        const wave =
-          Math.sin(x * r.freq + now * r.speed) * r.amp +
-          Math.cos(x * r.freq * 0.55 - now * r.speed * 0.8) * (r.amp * 0.45);
-        const y = height * r.yBase + wave;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+  video.addEventListener("ended", () => {
+    video.style.opacity = "0";
+    setTimeout(() => {
+      video.currentTime = 0;
+      isFadingOut = false;
+      if (!document.hidden) {
+        video.play().catch(() => {});
+        animateOpacity(0, 1, 500);
       }
-      ctx.stroke();
-    }
-
-    // Floating stardust motes
-    for (const p of particles) {
-      p.y -= p.speedY;
-      p.x += p.driftX;
-      if (p.y < -0.04) {
-        p.y = 1.04;
-        p.x = Math.random();
-      }
-      if (p.x < -0.04) p.x = 1.04;
-      if (p.x > 1.04) p.x = -0.04;
-
-      const alpha = 0.22 + 0.38 * (0.5 + 0.5 * Math.sin(now * 0.0012 + p.phase));
-      const px = p.x * width;
-      const py = p.y * height;
-
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(${p.hue}, ${alpha.toFixed(3)})`;
-      ctx.arc(px, py, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = "source-over";
-
-    rafId = requestAnimationFrame(render);
-  }
-
-  function start() {
-    if (!rafId && !document.hidden) {
-      rafId = requestAnimationFrame(render);
-    }
-  }
-
-  resize();
-  start();
-
-  window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    } else {
-      start();
-    }
+    }, 100);
   });
 })();
 
-// 3. Facet-Inspired Cursor-Tracking Lavender/Gold Aura on Glass Surfaces
-(function initCursorAura() {
-  if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
-  const surfaces = document.querySelectorAll(".aura-surface");
-  surfaces.forEach((el) => {
-    el.addEventListener(
-      "pointermove",
-      (e) => {
-        const rect = el.getBoundingClientRect();
-        el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-        el.style.setProperty("--my", `${e.clientY - rect.top}px`);
-      },
-      { passive: true }
-    );
-  });
-})();
-
-// 4. IntersectionObserver for Staggered Pull-Up / Scale Entrances
+// 2. IntersectionObserver for Staggered Pull-Up / Scale Entrances
 (function initScrollObservers() {
   const targets = document.querySelectorAll(".observe-reveal");
   if (!targets.length) return;
@@ -982,7 +893,7 @@ checkHealth();
   targets.forEach((el) => observer.observe(el));
 })();
 
-// 5. Scroll-Linked Character Opacity Reveal
+// 3. Prisma Scroll-Linked Character Opacity Reveal
 (function initScrollCharReveal() {
   const paragraph = document.getElementById("scrollRevealText");
   if (!paragraph) return;
@@ -1004,14 +915,14 @@ checkHealth();
     ticking = false;
     const rect = paragraph.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const startY = vh * 0.85;
-    const endY = vh * 0.25;
+    const startY = vh * 0.82;
+    const endY = vh * 0.22;
     const progress = Math.max(0, Math.min(1, (startY - rect.top) / (startY - endY + rect.height * 0.45)));
 
     for (let i = 0; i < total; i++) {
       const charPos = i / total;
       const local = Math.max(0, Math.min(1, (progress - (charPos - 0.1)) / 0.15));
-      spans[i].style.opacity = String(0.24 + local * 0.76);
+      spans[i].style.opacity = String(0.2 + local * 0.8);
     }
   }
 
@@ -1027,7 +938,102 @@ checkHealth();
   updateChars();
 })();
 
-// 6. Quick-focus search triggers on feature cards & footer
+// 4. Nexum Quick-Input Bridge -> triggers main CleanTube search / analyze
+(function initNexumBridge() {
+  const quickInput = document.getElementById("nexumQuickInput");
+  const quickBtn = document.getElementById("nexumQuickBtn");
+  if (!quickInput || !quickBtn) return;
+
+  function triggerQuick() {
+    const val = (quickInput.value || "").trim();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!val) {
+      setTimeout(() => els.urlInput.focus(), 400);
+      return;
+    }
+    els.urlInput.value = val;
+    els.clearInputBtn.classList.remove("hidden");
+    if (isYoutubeUrl(val)) {
+      analyzeUrl(val, { scrollToResult: true });
+    } else {
+      performSearch(val, { isLive: false });
+    }
+  }
+
+  quickBtn.addEventListener("click", triggerQuick);
+  quickInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      triggerQuick();
+    }
+  });
+})();
+
+// 5. Measured Interactive Spotlight Video Reveal (260px radial mask + 48px grid parallax)
+(function initMeasuredSpotlight() {
+  const section = document.getElementById("measured");
+  const spotlight = document.getElementById("spotlightLayer");
+  const grid = document.getElementById("measuredGrid");
+  if (!section || !spotlight || !grid) return;
+
+  let targetX = section.clientWidth * 0.5;
+  let targetY = section.clientHeight * 0.72;
+  let smoothX = targetX;
+  let smoothY = targetY;
+  let gridX = 0;
+  let gridY = 0;
+  let active = false;
+  let rafId = null;
+
+  function updateLoop() {
+    smoothX += (targetX - smoothX) * 0.1;
+    smoothY += (targetY - smoothY) * 0.1;
+
+    const rect = section.getBoundingClientRect();
+    const relX = ((targetX - rect.width / 2) / Math.max(1, rect.width / 2)) * 16;
+    const relY = ((targetY - rect.height / 2) / Math.max(1, rect.height / 2)) * 16;
+    gridX += (relX - gridX) * 0.06;
+    gridY += (relY - gridY) * 0.06;
+
+    grid.style.transform = `translate3d(${gridX.toFixed(2)}px, ${gridY.toFixed(2)}px, 0)`;
+
+    const mask = `radial-gradient(260px circle at ${smoothX.toFixed(1)}px ${smoothY.toFixed(1)}px, rgba(255,255,255,1) 0%, rgba(255,255,255,1) 40%, rgba(255,255,255,0.75) 60%, rgba(255,255,255,0.4) 75%, rgba(255,255,255,0.12) 88%, rgba(255,255,255,0) 100%)`;
+    spotlight.style.webkitMaskImage = mask;
+    spotlight.style.maskImage = mask;
+
+    if (active || Math.abs(targetX - smoothX) > 0.5 || Math.abs(targetY - smoothY) > 0.5) {
+      rafId = requestAnimationFrame(updateLoop);
+    } else {
+      rafId = null;
+    }
+  }
+
+  function startLoop() {
+    if (!rafId) rafId = requestAnimationFrame(updateLoop);
+  }
+
+  section.addEventListener(
+    "pointermove",
+    (e) => {
+      const rect = section.getBoundingClientRect();
+      targetX = e.clientX - rect.left;
+      targetY = e.clientY - rect.top;
+      if (!active) {
+        active = true;
+        spotlight.classList.add("active");
+      }
+      startLoop();
+    },
+    { passive: true }
+  );
+
+  section.addEventListener("pointerleave", () => {
+    active = false;
+    spotlight.classList.remove("active");
+  });
+})();
+
+// 6. Quick-focus search triggers
 document.querySelectorAll(".js-focus-search").forEach((btn) => {
   btn.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
