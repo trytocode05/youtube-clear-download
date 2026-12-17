@@ -20,3 +20,5 @@ services:
         sync: false
       - key: PROXY_URL
         sync: false
+      - key: POT_PROVIDER_URL
+        sync: false

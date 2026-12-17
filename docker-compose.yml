@@ -1,12 +1,22 @@
 services:
+  bgutil-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    container_name: cleantube-pot
+    restart: unless-stopped
+    init: true
+
   cleantube:
     build: .
     container_name: cleantube
     restart: unless-stopped
+    depends_on:
+      - bgutil-provider
     ports:
       - "${PORT:-8000}:8000"
     env_file:
       - .env
+    environment:
+      - POT_PROVIDER_URL=${POT_PROVIDER_URL:-http://bgutil-provider:4416}
     volumes:
       - ./cookies:/app/cookies:ro
       - ./tmp_downloads:/app/tmp_downloads

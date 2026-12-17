@@ -4,8 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860 \
     DENO_INSTALL=/usr/local \
-    DENO_V8_FLAGS=--max-old-space-size=256 \
-    MAX_CONCURRENT_JOBS=1
+    DENO_V8_FLAGS=--max-old-space-size=512 \
+    MAX_CONCURRENT_JOBS=2 \
+    CONCURRENT_FRAGMENTS=4
 
 # Cài FFmpeg (chuyển mã MP3/ghép MP4), curl & unzip (để cài Deno)
 RUN apt-get update && apt-get install -y --no-install-recommends \

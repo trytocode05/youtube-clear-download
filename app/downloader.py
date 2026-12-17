@@ -11,10 +11,10 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlparse
 
 import yt_dlp
@@ -333,26 +333,66 @@ def format_duration(seconds: int | float | None) -> str:
     return f"{minutes:02d}:{secs:02d}"
 
 
+# Track recent YouTube bot-check rejections so /api/health can surface warnings
+# and background pre-resolve avoids hammering YouTube while blocked.
+_LAST_BOT_BLOCK_AT: float = 0.0
+_LAST_BOT_BLOCK_REASON: str | None = None
+
+
+def get_bot_block_status() -> dict[str, Any]:
+    recent = _LAST_BOT_BLOCK_AT > 0 and (time.time() - _LAST_BOT_BLOCK_AT) < 1800
+    return {
+        "recently_blocked": recent,
+        "last_blocked_ago_seconds": int(time.time() - _LAST_BOT_BLOCK_AT) if recent else None,
+        "reason": _LAST_BOT_BLOCK_REASON if recent else None,
+    }
+
+
+def _is_bot_or_access_error(exc: Exception) -> bool:
+    lower = str(exc).lower()
+    return any(
+        needle in lower
+        for needle in (
+            "sign in to confirm",
+            "not a bot",
+            "login_required",
+            "http error 403",
+            "no video formats found",
+            "requested format is not available",
+            "failed to extract any player response",
+        )
+    )
+
+
 def friendly_error_message(exc: Exception) -> str:
     raw = str(exc)
     lower = raw.lower()
-    if "sign in to confirm" in lower or "not a bot" in lower:
+    if "sign in to confirm" in lower or "not a bot" in lower or "login_required" in lower:
+        diag = settings.cookies_diagnostics()
+        if not diag["configured"]:
+            return (
+                "YouTube yêu cầu xác minh bot từ IP máy chủ này. "
+                "Hãy upload Secret File /etc/secrets/cookies.txt (xuất từ cửa sổ Ẩn danh) "
+                "hoặc cấu hình PROXY_URL."
+            )
+        if not diag["valid"] and diag.get("warning"):
+            return f"YouTube chặn bot vì cookies có vấn đề: {diag['warning']}"
         return (
-            "YouTube yêu cầu xác minh bot từ IP máy chủ này. "
-            "Nếu đang chạy trên VPS, hãy cấu hình COOKIES_FILE (cookies.txt) "
-            "hoặc PROXY_URL trong file .env."
+            "YouTube đã thu hồi/từ chối phiên cookies hiện tại hoặc chặn IP datacenter của máy chủ này "
+            "(đã tự thử các kênh dự phòng nhưng vẫn bị chặn). "
+            "Hãy xuất lại cookies.txt mới từ cửa sổ Ẩn danh (Incognito) hoặc cấu hình PROXY_URL / POT_PROVIDER_URL."
         )
     if "http error 403" in lower:
         return (
             "YouTube từ chối truy cập luồng tải (HTTP 403). "
-            "Hãy thử cập nhật yt-dlp hoặc cấu hình cookies/proxy cho server."
+            "Hãy thử lại sau vài giây hoặc cập nhật cookies.txt mới / PROXY_URL."
         )
     if "private video" in lower:
         return "Video này đang ở chế độ riêng tư (Private)."
     if "no video formats found" in lower or "requested format is not available" in lower:
         return (
-            "Không lấy được định dạng tải từ YouTube (thiếu JS runtime hoặc cookies đã hết hạn). "
-            "Hãy thử cập nhật cookies.txt mới hoặc redeploy server."
+            "Không lấy được định dạng tải từ YouTube (cookies có thể đã hết hạn hoặc bị chặn IP). "
+            "Hãy cập nhật cookies.txt mới từ cửa sổ Ẩn danh hoặc redeploy server."
         )
     if "video unavailable" in lower or "this video is not available" in lower:
         return "Video không tồn tại hoặc đã bị giới hạn khu vực."
@@ -361,7 +401,11 @@ def friendly_error_message(exc: Exception) -> str:
     return f"Không thể xử lý video: {raw[:260]}"
 
 
-def _base_ydl_opts() -> dict[str, Any]:
+def _base_ydl_opts(
+    *,
+    use_cookies: bool = True,
+    player_clients: list[str] | None = None,
+) -> dict[str, Any]:
     cache_dir = settings.DOWNLOAD_DIR / "_ytdlp_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     opts: dict[str, Any] = {
@@ -371,6 +415,8 @@ def _base_ydl_opts() -> dict[str, Any]:
         "nocheckcertificate": False,
         "socket_timeout": 30,
         "retries": 3,
+        "fragment_retries": 3,
+        "concurrent_fragment_downloads": settings.CONCURRENT_FRAGMENTS,
         "http_chunk_size": 9 * 1024 * 1024,
         "cachedir": str(cache_dir),
     }
@@ -378,14 +424,119 @@ def _base_ydl_opts() -> dict[str, Any]:
     if ffmpeg_loc:
         opts["ffmpeg_location"] = ffmpeg_loc
 
-    cookies_path = settings.active_cookies_path
-    if cookies_path:
-        opts["cookiefile"] = cookies_path
+    if use_cookies:
+        diag = settings.cookies_diagnostics()
+        cookies_path = settings.active_cookies_path
+        if cookies_path and diag.get("total_lines", 0) > 0:
+            opts["cookiefile"] = cookies_path
 
-    if settings.PROXY_URL:
-        opts["proxy"] = settings.PROXY_URL
+    proxy = settings.next_proxy()
+    if proxy:
+        opts["proxy"] = proxy
+
+    extractor_args: dict[str, dict[str, list[str]]] = {}
+    clients = player_clients
+    if clients is None and settings.YTDLP_PLAYER_CLIENTS:
+        clients = [c.strip() for c in settings.YTDLP_PLAYER_CLIENTS.split(",") if c.strip()]
+    if clients:
+        extractor_args["youtube"] = {"player_client": clients}
+
+    if settings.POT_PROVIDER_URL:
+        extractor_args["youtubepot-bgutilhttp"] = {
+            "base_url": [settings.POT_PROVIDER_URL.rstrip("/")]
+        }
+
+    if extractor_args:
+        opts["extractor_args"] = extractor_args
 
     return opts
+
+
+def _build_fallback_strategies(base_opts: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Build ordered yt-dlp option variants to survive expired cookies or client-specific bot walls."""
+    strategies: list[tuple[str, dict[str, Any]]] = [("default", dict(base_opts))]
+    has_cookiefile = bool(base_opts.get("cookiefile"))
+
+    def _clone_with(
+        *,
+        drop_cookies: bool = False,
+        clients: list[str] | None = None,
+    ) -> dict[str, Any]:
+        clone = dict(base_opts)
+        if drop_cookies:
+            clone.pop("cookiefile", None)
+        ex_args = {
+            k: dict(v) for k, v in (base_opts.get("extractor_args") or {}).items()
+        }
+        if clients is not None:
+            yt_args = dict(ex_args.get("youtube") or {})
+            yt_args["player_client"] = clients
+            ex_args["youtube"] = yt_args
+        elif drop_cookies and "youtube" in ex_args:
+            yt_args = dict(ex_args["youtube"])
+            yt_args.pop("player_client", None)
+            if yt_args:
+                ex_args["youtube"] = yt_args
+            else:
+                ex_args.pop("youtube", None)
+        if ex_args:
+            clone["extractor_args"] = ex_args
+        else:
+            clone.pop("extractor_args", None)
+        return clone
+
+    if has_cookiefile:
+        # 2. Authenticated TV/Web Safari fallback (often bypasses web bot check with valid cookies)
+        strategies.append(("cookies_tv", _clone_with(drop_cookies=False, clients=["tv", "web_safari", "web"])))
+
+    # 3. Cookieless alternate clients (recovers automatically if cookies were rotated/expired!)
+    strategies.append(("cookieless_alt", _clone_with(drop_cookies=True, clients=["android_vr", "tv_embedded", "mweb"])))
+
+    if has_cookiefile:
+        # 4. Cookieless default auto-negotiation
+        strategies.append(("cookieless_default", _clone_with(drop_cookies=True, clients=None)))
+
+    return strategies
+
+
+def _extract_with_fallback(
+    url: str,
+    base_opts: dict[str, Any],
+    *,
+    download: bool = False,
+    on_retry: Callable[[str], None] | None = None,
+) -> Any:
+    """Run yt-dlp extract_info with automatic anti-bot fallback strategies."""
+    global _LAST_BOT_BLOCK_AT, _LAST_BOT_BLOCK_REASON
+    strategies = _build_fallback_strategies(base_opts)
+    last_exc: Exception | None = None
+
+    for idx, (label, opts) in enumerate(strategies):
+        if idx > 0:
+            if on_retry:
+                on_retry(label)
+            if len(settings.proxy_list) > 1:
+                next_p = settings.next_proxy()
+                if next_p:
+                    opts["proxy"] = next_p
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=download)
+            if info:
+                _LAST_BOT_BLOCK_AT = 0.0
+                _LAST_BOT_BLOCK_REASON = None
+                return info
+        except Exception as exc:
+            last_exc = exc
+            if not _is_bot_or_access_error(exc):
+                raise
+
+    if last_exc is not None:
+        if _is_bot_or_access_error(last_exc):
+            _LAST_BOT_BLOCK_AT = time.time()
+            _LAST_BOT_BLOCK_REASON = str(last_exc)[:200]
+        raise last_exc
+    return None
 
 
 def _fast_oembed_info(clean_url: str, vid: str) -> dict[str, Any] | None:
@@ -459,6 +610,9 @@ def _fast_oembed_info(clean_url: str, vid: str) -> dict[str, Any] | None:
 
 def _pre_resolve_audio_streams(vid: str, canonical_url: str) -> None:
     """Silently warm _STREAM_CACHE in background right after /api/info oEmbed returns."""
+    # Avoid hammering YouTube in the background right after a bot-block
+    if _LAST_BOT_BLOCK_AT > 0 and (time.time() - _LAST_BOT_BLOCK_AT) < 30:
+        return
     if not _PRE_RESOLVE_SEM.acquire(blocking=False):
         return
     ev = threading.Event()
@@ -472,8 +626,7 @@ def _pre_resolve_audio_streams(vid: str, canonical_url: str) -> None:
         try:
             opts = _base_ydl_opts()
             opts["skip_download"] = True
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(canonical_url, download=False)
+            info = _extract_with_fallback(canonical_url, opts, download=False)
             if not info:
                 return
             best_audio_fmt = None
@@ -549,8 +702,7 @@ def extract_video_info(url: str) -> dict[str, Any]:
     opts["skip_download"] = True
 
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(clean_url, download=False)
+        info = _extract_with_fallback(clean_url, opts, download=False)
     except Exception as exc:
         raise RuntimeError(friendly_error_message(exc)) from exc
 
@@ -751,10 +903,38 @@ class DownloadJob:
 class JobManager:
     def __init__(self) -> None:
         self.jobs: dict[str, DownloadJob] = {}
+        # Cache ready jobs by (video_id, mode, quality) for instant 0.01s re-downloads
+        self._ready_index: dict[str, str] = {}
         self.executor = ThreadPoolExecutor(
             max_workers=settings.MAX_CONCURRENT_JOBS,
             thread_name_prefix="yt-worker",
         )
+
+    @staticmethod
+    def _cache_key_for(url: str, mode: str, bitrate: str, height: int) -> str | None:
+        vid = _extract_video_id(url)
+        if not vid:
+            return None
+        qual = bitrate if mode == "mp3" else (str(height) if mode == "mp4" else "orig")
+        return f"{vid}:{mode}:{qual}"
+
+    def _find_cached_ready_job(self, cache_key: str | None) -> DownloadJob | None:
+        if not cache_key:
+            return None
+        existing_id = self._ready_index.get(cache_key)
+        if not existing_id:
+            return None
+        existing = self.jobs.get(existing_id)
+        if (
+            existing
+            and existing.status == "ready"
+            and existing.file_path
+            and Path(existing.file_path).is_file()
+        ):
+            existing.updated_at = time.time()
+            return existing
+        self._ready_index.pop(cache_key, None)
+        return None
 
     def active_count(self) -> int:
         return sum(
@@ -786,6 +966,11 @@ class JobManager:
                 "Server chưa có FFmpeg nên không thể chuyển đổi MP3/MP4."
             )
 
+        cache_key = self._cache_key_for(clean_url, mode, bitrate, height)
+        cached_job = self._find_cached_ready_job(cache_key)
+        if cached_job is not None:
+            return cached_job
+
         job_id = uuid.uuid4().hex[:12]
         job = DownloadJob(
             job_id=job_id,
@@ -808,67 +993,134 @@ class JobManager:
         dest_path: Path,
         max_pct: float,
     ) -> None:
-        """Download via 9MB HTTP Range chunks to bypass Google CDN ~30KB/s non-range throttling."""
+        """Download via parallel HTTP Range chunks to bypass Google CDN throttling & accelerate long audio."""
         base_headers = {"User-Agent": "Mozilla/5.0"}
         base_headers.update(stream_info.get("headers") or {})
-        chunk_window = 9 * 1024 * 1024  # 9 MB per Range request (stays under YouTube 10MB throttle cap)
+        chunk_window = 4 * 1024 * 1024  # 4 MB per Range request (stays well under YouTube 10MB throttle cap)
         started = time.time()
         downloaded = 0
         total = 0
+        progress_lock = threading.Lock()
+        write_lock = threading.Lock()
 
+        def _update_progress(nbytes: int) -> None:
+            nonlocal downloaded
+            with progress_lock:
+                downloaded += nbytes
+                elapsed = max(0.05, time.time() - started)
+                bps = downloaded / elapsed
+                if total > 0:
+                    job.progress = min(max_pct, (downloaded / total) * max_pct)
+                    rem = max(0, total - downloaded)
+                    eta_sec = int(rem / bps) if bps > 0 else 0
+                    job.eta = f"{eta_sec}s" if eta_sec > 0 else ""
+                job.speed = (
+                    f"{bps / (1024 * 1024):.1f} MB/s"
+                    if bps >= 1024 * 1024
+                    else f"{bps / 1024:.0f} KB/s"
+                )
+                job.updated_at = time.time()
+
+        # Probe & download first chunk to discover total Content-Range size
+        first_headers = dict(base_headers)
+        first_headers["Range"] = f"bytes=0-{chunk_window - 1}"
+        first_req = urllib.request.Request(stream_info["url"], headers=first_headers)
         with dest_path.open("wb") as out:
+            with urllib.request.urlopen(first_req, timeout=45) as resp:
+                status_code = getattr(resp, "status", 200)
+                content_range = resp.headers.get("Content-Range") or ""
+                if "/" in content_range:
+                    try:
+                        total = int(content_range.rsplit("/", 1)[1])
+                    except ValueError:
+                        pass
+                elif total == 0:
+                    try:
+                        total = int(resp.headers.get("Content-Length") or 0)
+                    except ValueError:
+                        total = 0
+
+                got_first = 0
+                while True:
+                    buf = resp.read(131072)
+                    if not buf:
+                        break
+                    out.write(buf)
+                    got_first += len(buf)
+                    _update_progress(len(buf))
+
+                # Done already if full 200 response or entire file fit in chunk 0
+                if status_code == 200 or got_first == 0:
+                    return
+                if total > 0 and got_first >= total:
+                    return
+                if total == 0 and got_first < chunk_window:
+                    return
+
+        # If total size is known and multiple chunks remain, fetch them in parallel!
+        if total > got_first:
+            ranges: list[tuple[int, int]] = []
+            offset = got_first
+            while offset < total:
+                end_b = min(offset + chunk_window - 1, total - 1)
+                ranges.append((offset, end_b))
+                offset = end_b + 1
+
+            workers = min(4, max(1, settings.CONCURRENT_FRAGMENTS), len(ranges))
+            with dest_path.open("r+b") as out:
+                def _fetch_range(start_b: int, end_b: int) -> None:
+                    req_headers = dict(base_headers)
+                    req_headers["Range"] = f"bytes={start_b}-{end_b}"
+                    req = urllib.request.Request(stream_info["url"], headers=req_headers)
+                    cur = start_b
+                    with urllib.request.urlopen(req, timeout=45) as resp:
+                        while True:
+                            buf = resp.read(131072)
+                            if not buf:
+                                break
+                            with write_lock:
+                                out.seek(cur)
+                                out.write(buf)
+                            cur += len(buf)
+                            _update_progress(len(buf))
+
+                if workers == 1:
+                    for s_b, e_b in ranges:
+                        _fetch_range(s_b, e_b)
+                else:
+                    with ThreadPoolExecutor(max_workers=workers) as pool:
+                        futs = [pool.submit(_fetch_range, s_b, e_b) for s_b, e_b in ranges]
+                        for fut in as_completed(futs):
+                            fut.result()
+            return
+
+        # Fallback sequential Range loop if server didn't report total size
+        with dest_path.open("ab") as out:
+            offset = got_first
             while True:
                 req_headers = dict(base_headers)
-                end_byte = downloaded + chunk_window - 1
-                if total > 0:
-                    end_byte = min(end_byte, total - 1)
-                req_headers["Range"] = f"bytes={downloaded}-{end_byte}"
-
+                req_headers["Range"] = f"bytes={offset}-{offset + chunk_window - 1}"
                 req = urllib.request.Request(stream_info["url"], headers=req_headers)
                 with urllib.request.urlopen(req, timeout=45) as resp:
-                    status_code = getattr(resp, "status", 200)
-                    content_range = resp.headers.get("Content-Range") or ""
-                    if "/" in content_range:
-                        try:
-                            total = int(content_range.rsplit("/", 1)[1])
-                        except ValueError:
-                            pass
-                    elif total == 0:
-                        try:
-                            total = int(resp.headers.get("Content-Length") or 0)
-                        except ValueError:
-                            total = 0
-
-                    got_this_chunk = 0
+                    got = 0
                     while True:
                         buf = resp.read(131072)
                         if not buf:
                             break
                         out.write(buf)
-                        got_this_chunk += len(buf)
-                        downloaded += len(buf)
-                        elapsed = max(0.05, time.time() - started)
-                        bps = downloaded / elapsed
-                        if total > 0:
-                            job.progress = min(max_pct, (downloaded / total) * max_pct)
-                        job.speed = (
-                            f"{bps / (1024 * 1024):.1f} MB/s"
-                            if bps >= 1024 * 1024
-                            else f"{bps / 1024:.0f} KB/s"
-                        )
-                        job.updated_at = time.time()
-
-                    # Stop if server returned full body (200), empty chunk, or we reached total
-                    if status_code == 200 or got_this_chunk == 0:
-                        break
-                    if total > 0 and downloaded >= total:
-                        break
-                    if got_this_chunk < chunk_window:
+                        got += len(buf)
+                        offset += len(buf)
+                        _update_progress(len(buf))
+                    if got < chunk_window:
                         break
 
     def _try_fast_audio_path(self, job: DownloadJob, job_dir: Path) -> bool:
         """Fast path using cached direct stream URL from /api/info or waiting for in-flight pre-resolve."""
         if job.mode not in ("m4a", "mp3"):
+            return False
+        # When PROXY_URL is configured, googlevideo URLs are IP-bound to the proxy;
+        # let yt-dlp handle HTTP/SOCKS5 proxy transport directly instead of urllib.
+        if settings.PROXY_URL:
             return False
 
         cached = _stream_cache_get(job.url)
@@ -926,7 +1178,15 @@ class JobManager:
 
                 final_ext = ".mp3" if job.mode == "mp3" else ".m4a"
                 final_file = job_dir / f"media{final_ext}"
-                cmd = [ffmpeg_exe, "-y", "-i", str(raw_path), "-vn", "-threads", "1"]
+                cmd = [
+                    ffmpeg_exe,
+                    "-y",
+                    "-i",
+                    str(raw_path),
+                    "-vn",
+                    "-threads",
+                    settings.effective_ffmpeg_threads,
+                ]
                 if job.mode == "mp3":
                     cmd += ["-c:a", "libmp3lame", "-b:a", f"{job.bitrate}k", "-compression_level", "9"]
                 else:
@@ -951,6 +1211,9 @@ class JobManager:
             job.eta = ""
             job.message = "Hoàn tất! Sẵn sàng tải về máy."
             job.updated_at = time.time()
+            ck = self._cache_key_for(job.url, job.mode, job.bitrate, job.height)
+            if ck:
+                self._ready_index[ck] = job.job_id
             return True
         except Exception:
             for p in job_dir.iterdir():
@@ -1015,10 +1278,11 @@ class JobManager:
         opts["outtmpl"] = str(job_dir / "media.%(ext)s")
         opts["progress_hooks"] = [progress_hook]
         opts["postprocessor_hooks"] = [postprocessor_hook]
+        ff_threads = settings.effective_ffmpeg_threads
         opts["postprocessor_args"] = (
-            {"ffmpeg": ["-threads", "1", "-compression_level", "9"]}
+            {"ffmpeg": ["-threads", ff_threads, "-compression_level", "9"]}
             if job.mode == "mp3"
-            else {"ffmpeg": ["-threads", "1"]}
+            else {"ffmpeg": ["-threads", ff_threads]}
         )
 
         if job.mode == "mp3":
@@ -1037,7 +1301,10 @@ class JobManager:
             expected_ext = ".m4a"
         else:
             h = job.height
+            # Prefer H.264 (avc1) + M4A so FFmpeg merges via stream copy (-c copy) with 0% re-encoding
+            # and universal playback across iOS, Android, Windows, and macOS.
             opts["format"] = (
+                f"bestvideo[height<={h}][vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/"
                 f"bestvideo[height<={h}][ext=mp4]+bestaudio[ext=m4a]/"
                 f"bestvideo[height<={h}]+bestaudio/"
                 f"best[height<={h}]/best"
@@ -1051,8 +1318,17 @@ class JobManager:
             job.message = "Đang kết nối tới YouTube..."
             job.updated_at = time.time()
 
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(job.url, download=True)
+            def _on_retry(_strategy: str) -> None:
+                job.status = "downloading"
+                job.message = "Đang chuyển sang kênh dự phòng để vượt kiểm tra YouTube..."
+                job.updated_at = time.time()
+
+            info = _extract_with_fallback(
+                job.url,
+                opts,
+                download=True,
+                on_retry=_on_retry,
+            )
 
             title = (info or {}).get("title") or f"youtube_{job.job_id}"
             job.title = title
@@ -1080,6 +1356,9 @@ class JobManager:
             job.eta = ""
             job.message = "Hoàn tất! Sẵn sàng tải về máy."
             job.updated_at = time.time()
+            ck = self._cache_key_for(job.url, job.mode, job.bitrate, job.height)
+            if ck:
+                self._ready_index[ck] = job.job_id
 
         except Exception as exc:
             job.status = "error"
@@ -1099,6 +1378,9 @@ class JobManager:
                 job_dir = settings.DOWNLOAD_DIR / job_id
                 shutil.rmtree(job_dir, ignore_errors=True)
                 self.jobs.pop(job_id, None)
+                for ck, jid in list(self._ready_index.items()):
+                    if jid == job_id:
+                        self._ready_index.pop(ck, None)
                 removed += 1
 
         # Also sweep orphan folders left from previous restarts (keep _ytdlp_cache)

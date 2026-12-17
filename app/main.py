@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from app.config import BASE_DIR, settings
 from app.downloader import (
     detect_ffmpeg_location,
+    get_bot_block_status,
     job_manager,
     run_extract_info,
     run_search,
@@ -87,12 +88,21 @@ class DownloadRequest(BaseModel):
 
 @app.get("/api/health")
 async def health():
+    cookie_diag = settings.cookies_diagnostics()
+    bot_status = get_bot_block_status()
     return {
         "status": "ok",
         "app": settings.APP_NAME,
         "yt_dlp_version": yt_dlp.version.__version__,
         "ffmpeg_available": bool(detect_ffmpeg_location()),
-        "cookies_configured": bool(settings.active_cookies_path),
+        "cookies_configured": cookie_diag["configured"],
+        "cookies_valid": cookie_diag["valid"],
+        "cookies_has_auth": cookie_diag["has_auth_cookies"],
+        "cookies_lines": cookie_diag["total_lines"],
+        "cookies_source": cookie_diag["source"],
+        "cookies_warning": cookie_diag["warning"],
+        "bot_recently_blocked": bot_status["recently_blocked"],
+        "pot_provider_configured": bool(settings.POT_PROVIDER_URL),
         "proxy_configured": bool(settings.PROXY_URL),
         "access_key_required": bool(settings.API_ACCESS_KEY),
         "active_jobs": job_manager.active_count(),

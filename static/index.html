@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#050508" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,83 +11,93 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icon.svg" />
-  <title>CleanTube* — Tìm &amp; Tải YouTube MP3 / MP4 Sạch Tuyệt Đối</title>
+  <title>CleanTube — Không Gian Tải YouTube MP3 / MP4 Sạch Tuyệt Đối</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/styles.css?v=2" />
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
 </head>
 <body>
+  <!-- Ambient Celestial Light Filaments Canvas (Ambrel + Dunelight) -->
+  <canvas id="dreamCanvas" class="dream-canvas" aria-hidden="true"></canvas>
+
   <!-- =========================================================
-       SECTION 1: CINEMATIC INSET HERO (PRISMA + LIQUID GLASS)
+       SECTION 1: ETHEREAL DREAMSCAPE HERO (DUNELIGHT × FACET × AMBREL)
        ========================================================= -->
   <section id="top" class="hero-shell">
     <div class="hero-frame">
-      <!-- Seamless Crossfade Ambient Video -->
+      <!-- Dreamy Iridescent Horizon Looping Video with Instant Poster -->
       <video
         id="heroVideo"
         class="hero-video"
         muted
         autoplay
+        loop
         playsinline
         preload="auto"
+        poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260812_054351_d1d948b3-b00a-4bf2-b434-55f373010de8.png"
         aria-hidden="true"
       >
         <source
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260405_074625_a81f018a-956b-43fb-9aee-4d1508e30e6a.mp4"
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260809_012548_ef22562c-c0ae-4816-ad9d-f8922af4e6a7.mp4"
           type="video/mp4"
         />
       </video>
 
-      <!-- Film Grain & Cinematic Gradient Overlays -->
+      <!-- Iridescent Veil, Solar Bloom & Film Grain -->
+      <div class="hero-aurora" aria-hidden="true"></div>
       <div class="noise-overlay" aria-hidden="true"></div>
-      <div class="hero-gradient" aria-hidden="true"></div>
+      <div class="hero-vignette" aria-hidden="true"></div>
 
-      <!-- Floating Liquid-Glass Pill Navbar -->
+      <!-- Floating Smoked-Glass Pill Navbar -->
       <header class="topbar-wrap">
-        <nav class="topbar liquid-glass" aria-label="Điều hướng chính">
+        <nav class="topbar smoked-glass" aria-label="Điều hướng chính">
           <a href="#top" class="brand">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none">
-                <path d="M8 6.5v11l9.5-5.5L8 6.5z" fill="currentColor" />
+            <span class="brand-orb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none">
+                <path d="M8.5 6.5v11l9.5-5.5-9.5-5.5z" fill="currentColor" />
               </svg>
             </span>
-            <span class="brand-name">CleanTube<sup class="brand-star">*</sup></span>
+            <span class="brand-name">CleanTube</span>
           </a>
 
           <div class="nav-links">
-            <a href="#top" class="nav-link">Tải ngay</a>
-            <a href="#manifesto" class="nav-link">Triết lý</a>
-            <a href="#features" class="nav-link">Tính năng</a>
+            <a href="#top" class="nav-link active">
+              <span>Tải ngay</span>
+              <span class="nav-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </a>
+            <a href="#manifesto" class="nav-link"><span>Không gian</span></a>
+            <a href="#features" class="nav-link"><span>Tính năng</span></a>
           </div>
 
           <div class="server-pills" id="serverPills">
-            <span class="pill" id="pillStatus">Đang kiểm tra server...</span>
+            <span class="pill" id="pillStatus">Đang kiểm tra...</span>
           </div>
         </nav>
       </header>
 
-      <!-- Hero Main Stage -->
+      <!-- Centered Dreamy Hero Stage -->
       <div class="hero-stage">
-        <div class="hero-eyebrow liquid-glass reveal-up" style="--delay: 0.05s">
-          <span class="eyebrow-dot"></span>
-          <span>100% Sạch &bull; Không quảng cáo<span class="hide-xs"> &bull; Không redirect</span></span>
+        <div class="trust-pill reveal-up" style="--delay: 0.05s">
+          <span class="gold-ring" aria-hidden="true"></span>
+          <span>Sạch 100% &bull; Không quảng cáo<span class="hide-xs"> &bull; Tốc độ ánh sáng</span></span>
         </div>
 
-        <h1 class="hero-display reveal-up" style="--delay: 0.14s">
-          <span class="hero-brand-word">CleanTub<span class="hero-last-char">e<sup class="hero-asterisk">*</sup></span></span>
+        <h1 class="hero-headline reveal-up" style="--delay: 0.14s">
+          <span class="headline-line">Chạm nhẹ, tải <em class="font-serif italic headline-em">trọn vẹn</em></span>
+          <span class="headline-line headline-subline">mọi giai điệu <em class="font-serif italic headline-em">&amp; khung hình.</em></span>
         </h1>
 
-        <p class="hero-serif-sub reveal-up" style="--delay: 0.24s">
-          Tìm &amp; tải YouTube sang <em class="font-serif italic">MP3</em> &amp; <em class="font-serif italic">MP4</em> chuẩn gốc.
+        <p class="hero-subhead reveal-up" style="--delay: 0.24s">
+          Gõ tên bài hát để tìm trực tiếp theo thời gian thực hoặc dán liên kết YouTube — trích xuất MP3 320kbps, M4A và MP4 tinh khiết không tạp âm.
         </p>
 
         <!-- Access Key Box (shown only when API_ACCESS_KEY is required) -->
-        <div id="accessKeyBox" class="access-key-box liquid-glass hidden">
+        <div id="accessKeyBox" class="access-key-box smoked-glass hidden">
           <label for="accessKeyInput">Mã truy cập</label>
           <input
             id="accessKeyInput"
@@ -97,9 +107,9 @@
           />
         </div>
 
-        <!-- Centered Liquid-Glass Search Pill -->
+        <!-- Luminous Smoked-Glass Search Capsule with Cursor Aura -->
         <div class="search-wrapper reveal-up" style="--delay: 0.34s">
-          <form id="searchForm" class="search-box liquid-glass" autocomplete="off">
+          <form id="searchForm" class="search-box smoked-glass aura-surface" autocomplete="off">
             <span class="search-leading-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="7.5" />
@@ -133,11 +143,11 @@
               Dán
             </button>
 
-            <button type="submit" id="analyzeBtn" class="btn-primary">
+            <button type="submit" id="analyzeBtn" class="btn-luminous">
               <span class="btn-label">Tìm</span>
               <span class="spinner hidden" id="analyzeSpinner"></span>
-              <span class="btn-circle" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <span class="btn-orb-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14" />
                   <path d="m13 6 6 6-6 6" />
                 </svg>
@@ -153,21 +163,24 @@
         <div id="errorBanner" class="alert-error hidden"></div>
       </div>
 
-      <!-- Hero Bottom Editorial Bar -->
-      <div class="hero-bottom reveal-up" style="--delay: 0.48s">
-        <p class="hero-bottom-desc">
-          Gõ từ khóa để tìm trực tiếp theo thời gian thực, hoặc dán liên kết YouTube để trích xuất MP3 320kbps, M4A và MP4 mượt mà trên mọi thiết bị.
-        </p>
-
-        <a href="#features" class="hero-explore-btn">
-          <span>Khám phá tính năng</span>
-          <span class="explore-circle" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
-            </svg>
-          </span>
-        </a>
+      <!-- Minimal Celestial Stats Strip (Dunelight Signature) -->
+      <div class="hero-metrics reveal-up" style="--delay: 0.48s">
+        <div class="metric-item">
+          <span class="metric-value">320<small>kbps</small></span>
+          <span class="metric-label">MP3 chuẩn gốc</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-value">Full HD</span>
+          <span class="metric-label">MP4 ghép FFmpeg</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-value">0 Ads</span>
+          <span class="metric-label">Không chuyển hướng</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-value">Live</span>
+          <span class="metric-label">Tìm &amp; tải tức thì</span>
+        </div>
       </div>
     </div>
   </section>
@@ -177,7 +190,7 @@
        ========================================================= -->
   <main id="workspace" class="workspace container">
     <!-- Download Progress Card -->
-    <section id="progressBox" class="progress-card liquid-glass hidden">
+    <section id="progressBox" class="progress-card smoked-glass aura-surface hidden">
       <div class="progress-head">
         <span id="progressMessage">Đang khởi tạo...</span>
         <span id="progressMeta">0%</span>
@@ -190,7 +203,7 @@
           <strong id="readyFilename">file.mp3</strong>
           <span id="readySize"></span>
         </div>
-        <a id="directDownloadBtn" href="#" class="btn-success" download>
+        <a id="directDownloadBtn" href="#" class="btn-luminous btn-save" download>
           <span>Lưu file về máy</span>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12" />
@@ -202,7 +215,7 @@
     </section>
 
     <!-- Single Video Detail & Format Selector -->
-    <section id="resultSection" class="result-card hidden">
+    <section id="resultSection" class="result-card smoked-glass aura-surface hidden">
       <div class="video-meta">
         <div class="thumb-wrap">
           <img id="videoThumb" src="" alt="Thumbnail" />
@@ -212,11 +225,11 @@
           <h2 id="videoTitle">Tiêu đề video</h2>
           <div class="meta-sub">
             <span id="videoChannel">Kênh</span>
-            <span id="videoMetaSep" class="hidden">&bull;</span>
+            <span>&bull;</span>
             <span id="videoViews"></span>
           </div>
 
-          <div class="tabs liquid-glass" role="tablist">
+          <div class="tabs smoked-glass" role="tablist">
             <button type="button" class="tab active" data-tab="audio">Âm thanh (MP3 / M4A)</button>
             <button type="button" class="tab" data-tab="video">Video (MP4)</button>
           </div>
@@ -228,7 +241,7 @@
     </section>
 
     <!-- Live Search Results -->
-    <section id="searchResultsSection" class="search-results-card hidden">
+    <section id="searchResultsSection" class="search-results-card smoked-glass hidden">
       <div class="section-head">
         <h3 id="searchResultsTitle">Kết quả tìm kiếm</h3>
         <span id="searchStatusBadge" class="search-badge hidden">Đang cập nhật...</span>
@@ -237,7 +250,7 @@
     </section>
 
     <!-- Session Download History -->
-    <section id="historySection" class="history-card hidden">
+    <section id="historySection" class="history-card smoked-glass hidden">
       <div class="history-head">
         <h3>Tải gần đây trong phiên này</h3>
         <button type="button" id="clearHistoryBtn" class="btn-link">Xóa danh sách</button>
@@ -247,41 +260,46 @@
   </main>
 
   <!-- =========================================================
-       SECTION 2: EDITORIAL MANIFESTO / ABOUT CARD
+       SECTION 2: CELESTIAL MANIFESTO (AMBREL SOLAR BLOOM × FACET GLASS)
        ========================================================= -->
   <section id="manifesto" class="manifesto-section">
-    <div class="manifesto-card observe-reveal">
-      <div class="manifesto-glow" aria-hidden="true"></div>
-      <span class="section-eyebrow">TRIẾT LÝ THIẾT KẾ</span>
+    <div class="manifesto-card smoked-glass aura-surface observe-reveal">
+      <div class="solar-bloom" aria-hidden="true"></div>
+      <div class="section-eyebrow">
+        <span class="gold-ring" aria-hidden="true"></span>
+        <span>KHÔNG GIAN TĨNH LẶNG</span>
+      </div>
 
       <h2 class="manifesto-heading">
-        <span>Được xây dựng cho</span>
-        <em class="font-serif italic manifesto-serif">trải nghiệm không tạp âm.</em>
-        <span>Tốc độ, tối giản và kiểm soát trọn vẹn từng</span>
-        <em class="font-serif italic manifesto-serif">âm thanh, khung hình.</em>
+        <span>Nơi âm thanh trở về</span>
+        <em class="font-serif italic manifesto-serif">nguyên bản nhất.</em>
+        <span>Mọi thao tác nhẹ tựa</span>
+        <em class="font-serif italic manifesto-serif">một chạm sương mai.</em>
       </h2>
 
       <p id="scrollRevealText" class="manifesto-body">
-        Không còn pop-up, không đường dẫn chuyển hướng hay giới hạn khó chịu. CleanTube kết hợp sức mạnh của yt-dlp và FFmpeg trong một giao diện tối giản chuẩn điện ảnh — để bạn tìm kiếm, chọn chất lượng và lưu giữ nội dung yêu thích chỉ trong vài giây.
+        Không còn pop-up gây nhiễu, không liên kết chuyển hướng hay chờ đợi mệt mỏi. CleanTube gói trọn sức mạnh của yt-dlp và FFmpeg trong một tầng kính mờ huyền ảo — để bạn tìm kiếm, chọn chất lượng và lưu giữ giai điệu yêu thích chỉ trong tích tắc.
       </p>
     </div>
   </section>
 
   <!-- =========================================================
-       SECTION 3: STUDIO-GRADE FEATURES (4-COLUMN BENTO GRID)
+       SECTION 3: IRIDESCENT GLASS BENTO FEATURES (FACET × DUNELIGHT)
        ========================================================= -->
   <section id="features" class="features-section">
-    <div class="bg-noise" aria-hidden="true"></div>
-
     <div class="features-inner">
       <div class="features-header observe-reveal">
-        <h2 class="features-title-primary">Quy trình chuẩn studio cho mọi file tải về.</h2>
-        <p class="features-title-muted">Tối ưu cho tốc độ. Tinh gọn đến từng pixel.</p>
+        <div class="section-eyebrow">
+          <span class="gold-ring" aria-hidden="true"></span>
+          <span>TRẢI NGHIỆM TINH KHIẾT</span>
+        </div>
+        <h2 class="features-title-primary">Kiến trúc cho tốc độ và sự mượt mà.</h2>
+        <p class="features-title-muted">Đẹp trên màn hình lớn. Gọn gàng trong lòng bàn tay.</p>
       </div>
 
       <div class="features-grid">
-        <!-- Card 1: Ambient Video Canvas -->
-        <article class="feature-card feature-video-card observe-reveal" style="--stagger: 0.05s">
+        <!-- Card 1: Ethereal Visual Portal -->
+        <article class="feature-card feature-portal-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.04s">
           <video
             class="feature-bg-video"
             muted
@@ -289,27 +307,29 @@
             loop
             playsinline
             preload="metadata"
+            poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261211_171725_96e73910-641d-4a11-9528-7ef7ed311555.png"
             aria-hidden="true"
           >
             <source
-              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260406_133058_0504132a-0cf3-4450-a370-8ea3b05c95d4.mp4"
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260405_074625_a81f018a-956b-43fb-9aee-4d1508e30e6a.mp4"
               type="video/mp4"
             />
           </video>
-          <div class="feature-video-shade" aria-hidden="true"></div>
-          <div class="feature-video-top">
-            <span class="liquid-glass feature-glass-tag">CleanTube Engine</span>
+          <div class="feature-portal-shade" aria-hidden="true"></div>
+          <div class="feature-portal-top">
+            <span class="portal-badge smoked-glass">CleanTube Engine</span>
           </div>
-          <div class="feature-video-bottom">
-            <p class="feature-canvas-title">Không gian tải sạch của riêng bạn.</p>
+          <div class="feature-portal-bottom">
+            <p class="portal-title">Ánh sáng, âm thanh <em class="font-serif italic">&amp; tự do.</em></p>
+            <p class="portal-sub">Lưu giữ mọi khoảnh khắc không giới hạn.</p>
           </div>
         </article>
 
         <!-- Card 2: 01 Live Search -->
-        <article class="feature-card observe-reveal" style="--stagger: 0.15s">
+        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.12s">
           <div class="feature-card-top">
-            <div class="feature-icon-box liquid-glass">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <div class="feature-icon-box">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="7.5" />
                 <path d="m20 20-3.8-3.8" />
               </svg>
@@ -317,25 +337,19 @@
             <span class="feature-num">01</span>
           </div>
 
-          <h3 class="feature-card-title">Tìm kiếm trực tiếp.</h3>
+          <h3 class="feature-card-title">Tìm kiếm trực tiếp</h3>
 
           <ul class="feature-checklist">
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
-              <span>Gợi ý từ khóa tức thì khi đang gõ</span>
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>Gợi ý từ khóa tức thì ngay khi đang gõ</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
-              <span>Trả kết quả YouTube live không cần mở tab mới</span>
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>Trả kết quả YouTube live không cần đổi tab</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
+              <span class="check-dot" aria-hidden="true"></span>
               <span>Tự nhận diện link dán từ clipboard 1 chạm</span>
             </li>
           </ul>
@@ -349,11 +363,11 @@
           </button>
         </article>
 
-        <!-- Card 3: 02 Studio Formats -->
-        <article class="feature-card observe-reveal" style="--stagger: 0.25s">
+        <!-- Card 3: 02 Pure Formats -->
+        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.2s">
           <div class="feature-card-top">
-            <div class="feature-icon-box liquid-glass">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <div class="feature-icon-box">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M9 18V5l12-2v13" />
                 <circle cx="6" cy="18" r="3" />
                 <circle cx="18" cy="16" r="3" />
@@ -362,25 +376,19 @@
             <span class="feature-num">02</span>
           </div>
 
-          <h3 class="feature-card-title">Định dạng chuẩn gốc.</h3>
+          <h3 class="feature-card-title">Định dạng tinh khiết</h3>
 
           <ul class="feature-checklist">
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
+              <span class="check-dot" aria-hidden="true"></span>
               <span>MP3 320kbps / 192kbps &amp; M4A gốc siêu nhẹ</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
+              <span class="check-dot" aria-hidden="true"></span>
               <span>MP4 HD / Full HD ghép luồng FFmpeg chuẩn xác</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
+              <span class="check-dot" aria-hidden="true"></span>
               <span>Tải nhanh MP3 1 chạm ngay từ kết quả tìm kiếm</span>
             </li>
           </ul>
@@ -394,11 +402,11 @@
           </button>
         </article>
 
-        <!-- Card 4: 03 Mobile & Realtime -->
-        <article class="feature-card observe-reveal" style="--stagger: 0.35s">
+        <!-- Card 4: 03 Seamless Mobile -->
+        <article class="feature-card smoked-glass aura-surface observe-reveal" style="--stagger: 0.28s">
           <div class="feature-card-top">
-            <div class="feature-icon-box liquid-glass">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <div class="feature-icon-box">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="6" y="2" width="12" height="20" rx="2.5" />
                 <path d="M12 18h.01" />
               </svg>
@@ -406,26 +414,20 @@
             <span class="feature-num">03</span>
           </div>
 
-          <h3 class="feature-card-title">Mượt mà trên di động.</h3>
+          <h3 class="feature-card-title">Mượt trên mọi thiết bị</h3>
 
           <ul class="feature-checklist">
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
-              <span>Theo dõi phần trăm, tốc độ &amp; ETA trực tiếp (SSE)</span>
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>Theo dõi phần trăm, tốc độ &amp; ETA trực tiếp</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
-              <span>Lưu lịch sử phiên làm việc để tải lại tức thì</span>
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>Lưu lịch sử phiên tải để lưu lại bất cứ lúc nào</span>
             </li>
             <li>
-              <span class="check-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              </span>
-              <span>Hỗ trợ PWA — thêm vào màn hình chính như app</span>
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>Hỗ trợ PWA — ghim ra màn hình chính như app</span>
             </li>
           </ul>
 
@@ -447,7 +449,7 @@
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-brand">
-        <span class="footer-logo">CleanTube<sup>*</sup></span>
+        <span class="footer-logo">CleanTube</span>
         <span class="footer-meta">FastAPI &bull; yt-dlp &bull; FFmpeg</span>
       </div>
 
@@ -456,13 +458,13 @@
       </div>
 
       <div class="footer-actions">
-        <button type="button" class="footer-icon-btn liquid-glass js-focus-search" title="Tìm kiếm mới" aria-label="Tìm kiếm mới">
+        <button type="button" class="footer-icon-btn smoked-glass js-focus-search" title="Tìm kiếm mới" aria-label="Tìm kiếm mới">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7.5" />
             <path d="m20 20-3.8-3.8" />
           </svg>
         </button>
-        <a href="#top" class="footer-icon-btn liquid-glass" title="Lên đầu trang" aria-label="Lên đầu trang">
+        <a href="#top" class="footer-icon-btn smoked-glass" title="Lên đầu trang" aria-label="Lên đầu trang">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 19V5" />
             <path d="m6 11 6-6 6 6" />
@@ -472,6 +474,6 @@
     </div>
   </footer>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

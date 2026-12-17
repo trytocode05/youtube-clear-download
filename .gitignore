@@ -1,7 +1,12 @@
-.venv/
+node_modules/
 __pycache__/
 *.pyc
+.venv/
 .env
-cookies/
+*.mp4
+*.mp3
+*.m4a
 tmp_downloads/
-*.zip
+cookies/
+*cookies*.txt
+CleanTube_VPS_Package.zip

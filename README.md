@@ -1,3 +1,13 @@
+---
+title: CleanTube
+emoji: 🎵
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # CleanTube — Web Tải YouTube sang MP3 / M4A / MP4 Sạch 100%
 
 Web app tự chủ, không quảng cáo, không pop-up/redirect, xây dựng bằng **FastAPI + yt-dlp + FFmpeg**. Hỗ trợ chạy trực tiếp trên máy cá nhân hoặc deploy lên VPS bằng Docker.
